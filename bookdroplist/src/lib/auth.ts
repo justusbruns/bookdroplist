@@ -1,4 +1,4 @@
-import { supabase } from './supabase'
+import { supabaseAdmin } from './supabase'
 import crypto from 'crypto'
 
 export interface User {
@@ -21,12 +21,12 @@ export function generateMagicLinkToken(): string {
 
 // Create or get existing user by email
 export async function createOrGetUser(email: string): Promise<User | null> {
-  if (!supabase) return null
+  if (!supabaseAdmin) return null
 
   try {
     // First try to get existing user
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: existingUser } = await (supabase as any)
+    const { data: existingUser } = await (supabaseAdmin as any)
       .from('users')
       .select('*')
       .eq('email', email.toLowerCase())
@@ -38,7 +38,7 @@ export async function createOrGetUser(email: string): Promise<User | null> {
 
     // Create new user if doesn't exist
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: newUser, error } = await (supabase as any)
+    const { data: newUser, error } = await (supabaseAdmin as any)
       .from('users')
       .insert({ email: email.toLowerCase() })
       .select()
@@ -58,14 +58,14 @@ export async function createOrGetUser(email: string): Promise<User | null> {
 
 // Store magic link token in database
 export async function storeMagicLink(userId: string, token: string): Promise<boolean> {
-  if (!supabase) return false
+  if (!supabaseAdmin) return false
 
   try {
     const expiresAt = new Date()
     expiresAt.setMinutes(expiresAt.getMinutes() + 15) // 15 minutes from now
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error } = await (supabase as any)
+    const { error } = await (supabaseAdmin as any)
       .from('magic_links')
       .insert({
         user_id: userId,
@@ -87,12 +87,12 @@ export async function storeMagicLink(userId: string, token: string): Promise<boo
 
 // Verify magic link token and get user
 export async function verifyMagicLink(token: string): Promise<User | null> {
-  if (!supabase) return null
+  if (!supabaseAdmin) return null
 
   try {
     // Get magic link and associated user
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: magicLink, error: linkError } = await (supabase as any)
+    const { data: magicLink, error: linkError } = await (supabaseAdmin as any)
       .from('magic_links')
       .select(`
         *,
@@ -118,14 +118,14 @@ export async function verifyMagicLink(token: string): Promise<User | null> {
 
     // Mark token as used
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (supabase as any)
+    await (supabaseAdmin as any)
       .from('magic_links')
       .update({ used_at: now.toISOString() })
       .eq('token', token)
 
     // Update user's last login
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (supabase as any)
+    await (supabaseAdmin as any)
       .from('users')
       .update({ last_login: now.toISOString() })
       .eq('id', magicLink.user_id)
@@ -139,12 +139,12 @@ export async function verifyMagicLink(token: string): Promise<User | null> {
 
 // Clean up expired magic links (call periodically)
 export async function cleanupExpiredMagicLinks(): Promise<void> {
-  if (!supabase) return
+  if (!supabaseAdmin) return
 
   try {
     const now = new Date()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (supabase as any)
+    await (supabaseAdmin as any)
       .from('magic_links')
       .delete()
       .lt('expires_at', now.toISOString())
@@ -157,7 +157,7 @@ export async function cleanupExpiredMagicLinks(): Promise<void> {
 
 // Rate limiting: check if user has requested too many magic links recently
 export async function checkMagicLinkRateLimit(email: string): Promise<boolean> {
-  if (!supabase) return true // Allow if we can't check
+  if (!supabaseAdmin) return true // Allow if we can't check
 
   try {
     const oneHourAgo = new Date()
@@ -165,7 +165,7 @@ export async function checkMagicLinkRateLimit(email: string): Promise<boolean> {
 
     // Get user first
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: user } = await (supabase as any)
+    const { data: user } = await (supabaseAdmin as any)
       .from('users')
       .select('id')
       .eq('email', email.toLowerCase())
@@ -175,7 +175,7 @@ export async function checkMagicLinkRateLimit(email: string): Promise<boolean> {
 
     // Count magic links in last hour
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { count } = await (supabase as any)
+    const { count } = await (supabaseAdmin as any)
       .from('magic_links')
       .select('*', { count: 'exact', head: true })
       .eq('user_id', user.id)
