@@ -91,74 +91,8 @@ ALTER TABLE lists ENABLE ROW LEVEL SECURITY;
 ALTER TABLE list_books ENABLE ROW LEVEL SECURITY;
 ALTER TABLE favorites ENABLE ROW LEVEL SECURITY;
 
--- Create policies for users table
-CREATE POLICY "Users can read their own data" ON users
-  FOR SELECT USING (auth.uid()::text = id::text);
-
-CREATE POLICY "Allow user creation" ON users
-  FOR INSERT WITH CHECK (true);
-
--- Create policies for magic_links table
-CREATE POLICY "Allow magic link creation" ON magic_links
-  FOR INSERT WITH CHECK (true);
-
-CREATE POLICY "Allow magic link verification" ON magic_links
-  FOR SELECT USING (true);
-
-CREATE POLICY "Allow magic link updates" ON magic_links
-  FOR UPDATE USING (true);
-
--- Create policies for books table
-CREATE POLICY "Allow public read access on books" ON books
-  FOR SELECT USING (true);
-
-CREATE POLICY "Allow authenticated insert on books" ON books
-  FOR INSERT WITH CHECK (true);
-
--- Create policies for lists table
-CREATE POLICY "Allow public read access on lists" ON lists
-  FOR SELECT USING (true);
-
-CREATE POLICY "Users can create lists" ON lists
-  FOR INSERT WITH CHECK (true);
-
-CREATE POLICY "Users can update their own lists" ON lists
-  FOR UPDATE USING (auth.uid()::text = user_id::text);
-
-CREATE POLICY "Users can delete their own lists" ON lists
-  FOR DELETE USING (auth.uid()::text = user_id::text);
-
--- Create policies for list_books table
-CREATE POLICY "Allow public read access on list_books" ON list_books
-  FOR SELECT USING (true);
-
-CREATE POLICY "Allow authenticated insert on list_books" ON list_books
-  FOR INSERT WITH CHECK (true);
-
-CREATE POLICY "Users can update their list_books" ON list_books
-  FOR UPDATE USING (
-    EXISTS (
-      SELECT 1 FROM lists
-      WHERE lists.id = list_books.list_id
-      AND lists.user_id::text = auth.uid()::text
-    )
-  );
-
-CREATE POLICY "Users can delete their list_books" ON list_books
-  FOR DELETE USING (
-    EXISTS (
-      SELECT 1 FROM lists
-      WHERE lists.id = list_books.list_id
-      AND lists.user_id::text = auth.uid()::text
-    )
-  );
-
--- Create policies for favorites table
-CREATE POLICY "Users can read their own favorites" ON favorites
-  FOR SELECT USING (auth.uid()::text = user_id::text);
-
-CREATE POLICY "Users can add favorites" ON favorites
-  FOR INSERT WITH CHECK (auth.uid()::text = user_id::text);
-
-CREATE POLICY "Users can remove their favorites" ON favorites
-  FOR DELETE USING (auth.uid()::text = user_id::text);
+-- No policies: RLS denies everything to anon/authenticated.
+-- The app does not use Supabase Auth; all access goes through the Next.js API
+-- routes with the service-role key, which bypasses RLS. The anon key is public,
+-- so any policy here would be open to anyone on the internet.
+REVOKE ALL ON users, magic_links, books, lists, list_books, favorites FROM anon, authenticated;

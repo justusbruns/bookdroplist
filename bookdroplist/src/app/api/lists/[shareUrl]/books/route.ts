@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/session'
-import { supabase, supabaseAdmin } from '@/lib/supabase'
+import { supabaseAdmin } from '@/lib/supabase'
 import type { Book } from '@/types'
 
 export async function PUT(
@@ -12,7 +12,7 @@ export async function PUT(
     const { shareUrl } = await params
     const { books }: { books: Book[] } = await request.json()
 
-    if (!supabase) {
+    if (!supabaseAdmin) {
       return NextResponse.json({ error: 'Service not configured' }, { status: 500 })
     }
 
@@ -21,7 +21,7 @@ export async function PUT(
 
     // Try to find by share_url first
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let { data: list, error: listError } = await (supabase as any)
+    let { data: list, error: listError } = await (supabaseAdmin as any)
       .from('lists')
       .select('id, user_id, purpose, share_url, name')
       .eq('share_url', shareUrl)
@@ -31,7 +31,7 @@ export async function PUT(
     if (listError || !list) {
       console.log('Not found by share_url, trying by id')
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: listById, error: listByIdError } = await (supabase as any)
+      const { data: listById, error: listByIdError } = await (supabaseAdmin as any)
         .from('lists')
         .select('id, user_id, purpose, share_url, name')
         .eq('id', shareUrl)

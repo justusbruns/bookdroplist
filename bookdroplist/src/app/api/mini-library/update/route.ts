@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
+import { supabaseAdmin } from '@/lib/supabase'
 import { requireAuth } from '@/lib/session'
 
 interface List {
@@ -29,11 +29,11 @@ export async function POST(request: NextRequest) {
     // Get the list to verify it's a mini library and check permissions
     let list
     if (shareUrl) {
-      if (!supabase) {
+      if (!supabaseAdmin) {
         return NextResponse.json({ error: 'Database not configured' }, { status: 500 })
       }
 
-      const { data, error } = await supabase
+      const { data, error } = await supabaseAdmin
         .from('lists')
         .select('*')
         .eq('share_url', shareUrl)
@@ -44,11 +44,11 @@ export async function POST(request: NextRequest) {
       }
       list = data
     } else {
-      if (!supabase) {
+      if (!supabaseAdmin) {
         return NextResponse.json({ error: 'Database not configured' }, { status: 500 })
       }
 
-      const { data, error } = await supabase
+      const { data, error } = await supabaseAdmin
         .from('lists')
         .select('*')
         .eq('id', listId)
@@ -74,20 +74,20 @@ export async function POST(request: NextRequest) {
     if (booksToRemove && booksToRemove.length > 0) {
       for (const bookId of booksToRemove) {
         // Remove from list_books
-        await supabase
+        await supabaseAdmin
           .from('list_books')
           .delete()
           .eq('list_id', listIdToUse)
           .eq('book_id', bookId)
 
         // Check if book is used elsewhere, if not, remove from books table
-        const { data: otherUsages } = await supabase
+        const { data: otherUsages } = await supabaseAdmin
           .from('list_books')
           .select('list_id')
           .eq('book_id', bookId)
 
         if (!otherUsages || otherUsages.length === 0) {
-          await supabase
+          await supabaseAdmin
             .from('books')
             .delete()
             .eq('id', bookId)
@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
     // Add new books
     if (booksToAdd && booksToAdd.length > 0) {
       // Get current max position
-      const { data: currentBooks } = await supabase
+      const { data: currentBooks } = await supabaseAdmin
         .from('list_books')
         .select('position')
         .eq('list_id', listIdToUse)
@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
 
       for (const book of booksToAdd) {
         // Insert book into books table
-        const { error: bookError } = await (supabase as any)!
+        const { error: bookError } = await (supabaseAdmin as any)!
           .from('books')
           .insert(book)
 
@@ -122,7 +122,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Insert into list_books
-        const { error: listBookError } = await (supabase as any)!
+        const { error: listBookError } = await (supabaseAdmin as any)!
           .from('list_books')
           .insert({
             list_id: listIdToUse,

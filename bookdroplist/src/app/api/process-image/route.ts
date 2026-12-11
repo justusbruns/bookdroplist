@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { extractBooksFromImage } from '@/lib/gemini'
 import { enrichBookData, getBookByISBN } from '@/lib/openLibrary'
 import { geocodeLocation, fuzzLocation } from '@/lib/location'
-import { supabase } from '@/lib/supabase'
+import { supabaseAdmin } from '@/lib/supabase'
 import { requireAuth } from '@/lib/session'
 import { v4 as uuidv4 } from 'uuid'
 import type { Book } from '@/types'
@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
     }
 
-    if (!supabase) {
+    if (!supabaseAdmin) {
       return NextResponse.json({ error: 'Service not configured' }, { status: 500 })
     }
 
@@ -105,7 +105,7 @@ export async function POST(request: NextRequest) {
 
       // Insert book into database (ignore conflicts for now)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: insertedBook, error: bookError } = await (supabase as any)
+      const { data: insertedBook, error: bookError } = await (supabaseAdmin as any)
         .from('books')
         .insert(book)
         .select()
@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
         if (bookError.code === '23505') {
           console.log('Book already exists, fetching existing book')
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const { data: existingBook } = await (supabase as any)
+          const { data: existingBook } = await (supabaseAdmin as any)
             .from('books')
             .select('*')
             .eq('title', book.title)
@@ -171,7 +171,7 @@ export async function POST(request: NextRequest) {
     const listId = uuidv4()
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error: listError } = await (supabase as any)
+    const { error: listError } = await (supabaseAdmin as any)
       .from('lists')
       .insert({
         id: listId,
@@ -193,7 +193,7 @@ export async function POST(request: NextRequest) {
       console.log(`Linking book ${i + 1}/${books.length}:`, books[i])
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { error: linkError } = await (supabase as any)
+      const { error: linkError } = await (supabaseAdmin as any)
         .from('list_books')
         .insert({
           list_id: listId,

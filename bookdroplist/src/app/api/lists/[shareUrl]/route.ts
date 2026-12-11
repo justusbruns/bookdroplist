@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase, supabaseAdmin } from '@/lib/supabase'
+import { supabaseAdmin } from '@/lib/supabase'
 import { getSession } from '@/lib/session'
 import type { Book } from '@/types'
 import { Tables } from '@/types/supabase'
@@ -9,7 +9,7 @@ export async function GET(
   { params }: { params: Promise<{ shareUrl: string }> }
 ) {
   try {
-    if (!supabase) {
+    if (!supabaseAdmin) {
       return NextResponse.json({ error: 'Service not configured' }, { status: 500 })
     }
 
@@ -17,7 +17,7 @@ export async function GET(
     const session = await getSession()
 
     // Get the list
-    const { data: list, error: listError } = await supabase
+    const { data: list, error: listError } = await supabaseAdmin
       .from('lists')
       .select('*')
       .eq('share_url', shareUrl)
@@ -102,7 +102,7 @@ export async function PUT(
   { params }: { params: Promise<{ shareUrl: string }> }
 ) {
   try {
-    if (!supabase) {
+    if (!supabaseAdmin) {
       return NextResponse.json({ error: 'Service not configured' }, { status: 500 })
     }
 
@@ -115,7 +115,7 @@ export async function PUT(
     }
 
     // First, verify the list exists and check permissions
-    const { data: existingList, error: findError } = await (supabase)
+    const { data: existingList, error: findError } = await (supabaseAdmin)
       .from('lists')
       .select('id, user_id, purpose')
       .eq('share_url', shareUrl)

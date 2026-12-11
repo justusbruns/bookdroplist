@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyMagicLink } from '@/lib/auth'
 import { cookies } from 'next/headers'
+import { createSessionToken, SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from '@/lib/session'
 
 export async function GET(request: NextRequest) {
   try {
@@ -20,23 +21,18 @@ export async function GET(request: NextRequest) {
 
     // Create session cookie (30 days)
     const cookieStore = await cookies()
-    const sessionData = {
-      userId: user.id,
-      email: user.email,
-      expires: Date.now() + (30 * 24 * 60 * 60 * 1000) // 30 days
-    }
-
-    cookieStore.set('auth-session', JSON.stringify(sessionData), {
+    cookieStore.set(SESSION_COOKIE, createSessionToken(user.id, user.email), {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
-      maxAge: 30 * 24 * 60 * 60, // 30 days in seconds
+      maxAge: SESSION_MAX_AGE_SECONDS,
       path: '/'
     })
 
     // Check if there's a redirect URL (for after creating a list)
     const redirect = searchParams.get('redirect')
-    if (redirect) {
+    // Only same-site paths: "/list/abc" yes, "https://evil.example" or "//evil.example" no
+    if (redirect && redirect.startsWith('/') && !redirect.startsWith('//') && !redirect.startsWith('/\\')) {
       return NextResponse.redirect(new URL(redirect, request.url))
     }
 
