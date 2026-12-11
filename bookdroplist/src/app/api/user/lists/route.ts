@@ -1,18 +1,20 @@
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/session'
-import { supabaseAdmin } from '@/lib/supabase'
+import { createSupabaseServerClient } from '@/lib/supabase'
 
 export async function GET() {
   try {
     const session = await requireAuth()
 
-    if (!supabaseAdmin) {
+    const db = await createSupabaseServerClient()
+
+    if (!db) {
       return NextResponse.json({ error: 'Service not configured' }, { status: 500 })
     }
 
     // Get user's lists with book count
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: lists, error } = await (supabaseAdmin as any)
+    const { data: lists, error } = await (db as any)
       .from('lists')
       .select(`
         *,

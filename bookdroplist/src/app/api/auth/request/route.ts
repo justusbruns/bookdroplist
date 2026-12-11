@@ -1,60 +1,47 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createOrGetUser, generateMagicLinkToken, storeMagicLink, checkMagicLinkRateLimit } from '@/lib/auth'
-import { sendMagicLink } from '@/lib/email'
+import { createSupabaseServerClient } from '@/lib/supabase'
+import { safeRedirectPath } from '@/lib/redirect'
 
 export async function POST(request: NextRequest) {
   try {
-    const { email } = await request.json()
+    const { email, redirect } = await request.json()
 
-    if (!email || !email.includes('@')) {
+    if (!email || typeof email !== 'string' || !email.includes('@')) {
       return NextResponse.json({ error: 'Valid email address required' }, { status: 400 })
     }
 
-    // Check rate limiting
-    const canRequest = await checkMagicLinkRateLimit(email)
-    if (!canRequest) {
+    const supabase = await createSupabaseServerClient()
+    if (!supabase) {
+      return NextResponse.json({ error: 'Service not configured' }, { status: 500 })
+    }
+
+    // The link in the email comes back to /api/auth/verify on this site.
+    // NEXT_PUBLIC_SITE_URL pins the domain; otherwise the request's own origin is used.
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin
+    const callback = new URL('/api/auth/verify', siteUrl)
+    callback.searchParams.set('next', safeRedirectPath(redirect))
+
+    // Supabase Auth sends the email and enforces its own rate limits.
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim().toLowerCase(),
+      options: { emailRedirectTo: callback.toString() }
+    })
+
+    if (error) {
+      console.error('Error sending magic link:', error)
+      const status = error.status === 429 ? 429 : 500
       return NextResponse.json(
-        { error: 'Too many requests. Please wait before requesting another magic link.' },
-        { status: 429 }
+        { error: status === 429 ? 'Too many requests. Please wait before requesting another magic link.' : 'Failed to send magic link' },
+        { status }
       )
     }
-
-    // Create or get user
-    const user = await createOrGetUser(email)
-    if (!user) {
-      return NextResponse.json({ error: 'Failed to create user' }, { status: 500 })
-    }
-
-    // Generate magic link token
-    const token = generateMagicLinkToken()
-
-    // Store token in database
-    const stored = await storeMagicLink(user.id, token)
-    if (!stored) {
-      return NextResponse.json({ error: 'Failed to generate magic link' }, { status: 500 })
-    }
-
-    // Send email
-    const baseUrl = process.env.NODE_ENV === 'production'
-      ? 'https://your-domain.com'
-      : `http://localhost:3000`
-
-    await sendMagicLink({
-      email,
-      token,
-      baseUrl
-    })
 
     return NextResponse.json({
       success: true,
       message: 'Magic link sent to your email'
     })
-
   } catch (error) {
     console.error('Error in magic link request:', error)
-    return NextResponse.json(
-      { error: 'Failed to send magic link' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Failed to send magic link' }, { status: 500 })
   }
 }

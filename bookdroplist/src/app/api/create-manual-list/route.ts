@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabaseAdmin } from '@/lib/supabase'
+import { createSupabaseServerClient } from '@/lib/supabase'
 import { requireAuth } from '@/lib/session'
 import { v4 as uuidv4 } from 'uuid'
 
@@ -24,7 +24,9 @@ export async function POST(request: NextRequest) {
     }
     recentRequests.set(session.userId, now)
 
-    if (!supabaseAdmin) {
+    const db = await createSupabaseServerClient()
+
+    if (!db) {
       return NextResponse.json({ error: 'Service not configured' }, { status: 500 })
     }
 
@@ -39,7 +41,7 @@ export async function POST(request: NextRequest) {
     const listId = uuidv4()
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error: listError } = await (supabaseAdmin as any)
+    const { error: listError } = await (db as any)
       .from('lists')
       .insert({
         id: listId,
@@ -64,7 +66,7 @@ export async function POST(request: NextRequest) {
 
       // First check if book already exists by title + author
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: existingBook, error: findError } = await (supabaseAdmin as any)
+      const { data: existingBook, error: findError } = await (db as any)
         .from('books')
         .select('*')
         .eq('title', book.title)
@@ -83,7 +85,7 @@ export async function POST(request: NextRequest) {
       } else {
         // Try to insert the new book
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { data: insertedBook, error: bookError } = await (supabaseAdmin as any)
+        const { data: insertedBook, error: bookError } = await (db as any)
           .from('books')
           .insert({
             title: book.title,
@@ -103,7 +105,7 @@ export async function POST(request: NextRequest) {
           if (bookError.code === '23505') {
             // Unique constraint violation - book already exists, try to find it
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const { data: conflictBook } = await (supabaseAdmin as any)
+            const { data: conflictBook } = await (db as any)
               .from('books')
               .select('*')
               .eq('title', book.title)
@@ -134,7 +136,7 @@ export async function POST(request: NextRequest) {
 
       // Link the book to the list (use the actual book ID from database)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { error: linkError } = await (supabaseAdmin as any)
+      const { error: linkError } = await (db as any)
         .from('list_books')
         .insert({
           list_id: listId,

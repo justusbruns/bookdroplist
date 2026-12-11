@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/session'
-import { supabaseAdmin } from '@/lib/supabase'
+import { createSupabaseServerClient } from '@/lib/supabase'
 import type { Book } from '@/types'
 
 export async function PUT(
@@ -12,7 +12,9 @@ export async function PUT(
     const { shareUrl } = await params
     const { books }: { books: Book[] } = await request.json()
 
-    if (!supabaseAdmin) {
+    const db = await createSupabaseServerClient()
+
+    if (!db) {
       return NextResponse.json({ error: 'Service not configured' }, { status: 500 })
     }
 
@@ -21,7 +23,7 @@ export async function PUT(
 
     // Try to find by share_url first
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let { data: list, error: listError } = await (supabaseAdmin as any)
+    let { data: list, error: listError } = await (db as any)
       .from('lists')
       .select('id, user_id, purpose, share_url, name')
       .eq('share_url', shareUrl)
@@ -31,7 +33,7 @@ export async function PUT(
     if (listError || !list) {
       console.log('Not found by share_url, trying by id')
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: listById, error: listByIdError } = await (supabaseAdmin as any)
+      const { data: listById, error: listByIdError } = await (db as any)
         .from('lists')
         .select('id, user_id, purpose, share_url, name')
         .eq('id', shareUrl)
@@ -55,17 +57,9 @@ export async function PUT(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
     }
 
-    // Use admin client to bypass RLS for authorized operations
-    if (!supabaseAdmin) {
-      console.error('Admin client not available - missing SUPABASE_SERVICE_ROLE_KEY')
-      return NextResponse.json({ error: 'Admin service not configured' }, { status: 500 })
-    }
-
-    console.log('Using admin client for database operations')
-
     // Get existing book relationships for cleanup
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: existingLinks, error: existingLinksError } = await (supabaseAdmin as any)
+    const { data: existingLinks, error: existingLinksError } = await (db as any)
       .from('list_books')
       .select('book_id')
       .eq('list_id', list.id)
@@ -84,9 +78,9 @@ export async function PUT(
     console.log('New book IDs:', newBookIds)
     console.log('Books to remove:', existingBookIds.filter((id: string) => !newBookIds.includes(id)))
 
-    // Delete all existing book links for this list using admin client
+    // Delete all existing book links for this list
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error: deleteLinkError, count } = await (supabaseAdmin as any)
+    const { error: deleteLinkError, count } = await (db as any)
       .from('list_books')
       .delete()
       .eq('list_id', list.id)
@@ -107,9 +101,9 @@ export async function PUT(
       console.log(`Processing book ${i + 1}/${books.length}: ${book.title}`)
 
       try {
-        // First, try to insert the book using admin client
+        // First, try to insert the book
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { error: insertError } = await (supabaseAdmin as any)
+        const { error: insertError } = await (db as any)
           .from('books')
           .insert({
             id: book.id,
@@ -125,9 +119,9 @@ export async function PUT(
 
         // If insert fails with duplicate key error, that's fine - book already exists
         if (insertError && insertError.code !== '23505') {
-          // Try to update the existing book instead using admin client
+          // Try to update the existing book instead
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const { error: updateError } = await (supabaseAdmin as any)
+          const { error: updateError } = await (db as any)
             .from('books')
             .update({
               title: book.title,
@@ -150,9 +144,9 @@ export async function PUT(
         }
 
         // Create new link with updated position
-        // First check if this link already exists using admin client
+        // First check if this link already exists
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { data: existingLink } = await (supabaseAdmin as any)
+        const { data: existingLink } = await (db as any)
           .from('list_books')
           .select('list_id')
           .eq('list_id', list.id)
@@ -163,7 +157,7 @@ export async function PUT(
           console.log(`Link already exists for book ${book.title}, updating position`)
           // Update the position instead of inserting
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const { error: updateLinkError } = await (supabaseAdmin as any)
+          const { error: updateLinkError } = await (db as any)
             .from('list_books')
             .update({ position: i })
             .eq('list_id', list.id)
@@ -176,9 +170,9 @@ export async function PUT(
             }, { status: 500 })
           }
         } else {
-          // Insert new link using admin client
+          // Insert new link
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const { error: linkError } = await (supabaseAdmin as any)
+          const { error: linkError } = await (db as any)
             .from('list_books')
             .insert({
               list_id: list.id,
@@ -191,9 +185,9 @@ export async function PUT(
             // If it's a duplicate key error, that's unexpected since we just checked
             if (linkError.code === '23505') {
               console.log(`Duplicate key error for book ${book.title}, attempting upsert`)
-              // Try to update instead using admin client
+              // Try to update instead
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              const { error: upsertError } = await (supabaseAdmin as any)
+              const { error: upsertError } = await (db as any)
                 .from('list_books')
                 .upsert({
                   list_id: list.id,
@@ -226,9 +220,9 @@ export async function PUT(
     const removedBookIds = existingBookIds.filter((id: string) => !newBookIds.includes(id))
 
     for (const bookId of removedBookIds) {
-      // Check if this book is used in other lists using admin client
+      // Check if this book is used in other lists
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: otherUsages, error: usageError } = await (supabaseAdmin as any)
+      const { data: otherUsages, error: usageError } = await (db as any)
         .from('list_books')
         .select('list_id')
         .eq('book_id', bookId)
@@ -239,10 +233,10 @@ export async function PUT(
         continue // Skip cleanup for this book
       }
 
-      // If no other lists use this book, delete it using admin client
+      // If no other lists use this book, delete it
       if (!otherUsages || otherUsages.length === 0) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { error: deleteBookError } = await (supabaseAdmin as any)
+        const { error: deleteBookError } = await (db as any)
           .from('books')
           .delete()
           .eq('id', bookId)

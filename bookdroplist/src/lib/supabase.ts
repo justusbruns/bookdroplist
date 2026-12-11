@@ -1,13 +1,11 @@
-import { createClient } from '@supabase/supabase-js'
+import { createServerClient } from '@supabase/ssr'
+import { cookies } from 'next/headers'
 
-let supabaseInstance: ReturnType<typeof createClient> | null = null
-let supabaseAdminInstance: ReturnType<typeof createClient> | null = null
-
-export const getSupabase = () => {
-  if (supabaseInstance) {
-    return supabaseInstance
-  }
-
+// One client per request, acting as the visitor: the anon key plus the
+// logged-in user's Supabase Auth session from the cookies. Row Level Security
+// in the database decides what that user may read and change, so the app needs
+// no service-role key.
+export async function createSupabaseServerClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
@@ -15,30 +13,23 @@ export const getSupabase = () => {
     return null
   }
 
-  supabaseInstance = createClient(supabaseUrl, supabaseAnonKey)
-  return supabaseInstance
-}
+  const cookieStore = await cookies()
 
-export const getSupabaseAdmin = () => {
-  if (supabaseAdminInstance) {
-    return supabaseAdminInstance
-  }
-
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-
-  if (!supabaseUrl || !supabaseServiceKey) {
-    return null
-  }
-
-  supabaseAdminInstance = createClient(supabaseUrl, supabaseServiceKey, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false
+  return createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll() {
+        return cookieStore.getAll()
+      },
+      setAll(cookiesToSet) {
+        try {
+          cookiesToSet.forEach(({ name, value, options }) =>
+            cookieStore.set(name, value, options)
+          )
+        } catch {
+          // Called from a Server Component, where cookies are read-only.
+          // The middleware refreshes the session, so this can be ignored.
+        }
+      }
     }
   })
-  return supabaseAdminInstance
 }
-
-export const supabase = getSupabase()
-export const supabaseAdmin = getSupabaseAdmin()

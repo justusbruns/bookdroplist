@@ -67,9 +67,19 @@ Transform photos of books into beautiful, instantly shareable lists with AI-powe
 3. **Set Environment Variables** in Vercel:
    - `NEXT_PUBLIC_SUPABASE_URL`: Your Supabase project URL
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Your Supabase anon key
+   - `NEXT_PUBLIC_SITE_URL`: The public URL of the site, used in magic links
    - `GEMINI_API_KEY`: Your Google Gemini API key
+   - `GOOGLE_MAPS_API_KEY`: For geocoding locations
 
-4. **Deploy**: Vercel will automatically deploy your app
+   The app does not use the Supabase service-role key: all database access
+   runs as the logged-in user and is checked by Row Level Security.
+
+4. **Configure Supabase Auth** (Authentication settings in the Supabase dashboard):
+   - Site URL: your production URL
+   - Redirect URLs: add `https://<your-domain>/api/auth/verify`
+   - Optional: custom SMTP (e.g. Resend) for branded emails and higher limits
+
+5. **Deploy**: Vercel will automatically deploy your app
 
 ### Environment Variables
 
@@ -77,7 +87,9 @@ Transform photos of books into beautiful, instantly shareable lists with AI-powe
 |----------|-------------|----------|
 | `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL | Yes |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase anonymous key | Yes |
+| `NEXT_PUBLIC_SITE_URL` | Public site URL for magic links (defaults to the request origin) | Recommended |
 | `GEMINI_API_KEY` | Google Gemini API key | Yes |
+| `GOOGLE_MAPS_API_KEY` | Google Maps geocoding | For locations |
 
 ## Usage
 

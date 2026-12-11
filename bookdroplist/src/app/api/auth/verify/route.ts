@@ -1,44 +1,39 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { verifyMagicLink } from '@/lib/auth'
-import { cookies } from 'next/headers'
-import { createSessionToken, SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from '@/lib/session'
+import type { EmailOtpType } from '@supabase/supabase-js'
+import { createSupabaseServerClient } from '@/lib/supabase'
+import { safeRedirectPath } from '@/lib/redirect'
 
+// Landing page of the magic link. Handles both forms Supabase can send:
+// - ?code=...                  (default template, PKCE: same browser only)
+// - ?token_hash=...&type=email (custom template, also works on another device)
 export async function GET(request: NextRequest) {
-  try {
-    const { searchParams } = new URL(request.url)
-    const token = searchParams.get('token')
+  const { searchParams } = new URL(request.url)
+  const code = searchParams.get('code')
+  const tokenHash = searchParams.get('token_hash')
+  const type = searchParams.get('type') as EmailOtpType | null
+  const next = safeRedirectPath(searchParams.get('next') ?? searchParams.get('redirect'))
 
-    if (!token) {
+  try {
+    const supabase = await createSupabaseServerClient()
+    if (!supabase) {
+      return NextResponse.redirect(new URL('/?error=verification-failed', request.url))
+    }
+
+    let error: unknown = null
+    if (code) {
+      ({ error } = await supabase.auth.exchangeCodeForSession(code))
+    } else if (tokenHash && type) {
+      ({ error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type }))
+    } else {
       return NextResponse.redirect(new URL('/?error=missing-token', request.url))
     }
 
-    // Verify the magic link token
-    const user = await verifyMagicLink(token)
-
-    if (!user) {
+    if (error) {
+      console.error('Magic link verification failed:', error)
       return NextResponse.redirect(new URL('/?error=invalid-token', request.url))
     }
 
-    // Create session cookie (30 days)
-    const cookieStore = await cookies()
-    cookieStore.set(SESSION_COOKIE, createSessionToken(user.id, user.email), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: SESSION_MAX_AGE_SECONDS,
-      path: '/'
-    })
-
-    // Check if there's a redirect URL (for after creating a list)
-    const redirect = searchParams.get('redirect')
-    // Only same-site paths: "/list/abc" yes, "https://evil.example" or "//evil.example" no
-    if (redirect && redirect.startsWith('/') && !redirect.startsWith('//') && !redirect.startsWith('/\\')) {
-      return NextResponse.redirect(new URL(redirect, request.url))
-    }
-
-    // Default redirect to dashboard
-    return NextResponse.redirect(new URL('/dashboard', request.url))
-
+    return NextResponse.redirect(new URL(next, request.url))
   } catch (error) {
     console.error('Error in magic link verification:', error)
     return NextResponse.redirect(new URL('/?error=verification-failed', request.url))

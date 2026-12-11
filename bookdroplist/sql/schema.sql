@@ -14,22 +14,13 @@ CREATE TABLE books (
   UNIQUE(title, author)
 );
 
--- Create users table
+-- Create users table (one row per Supabase Auth user, same id; filled by the
+-- on_auth_user_created trigger, see supabase/migrations)
 CREATE TABLE users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   email TEXT UNIQUE NOT NULL,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   last_login TIMESTAMP WITH TIME ZONE
-);
-
--- Create magic links table (temporary authentication tokens)
-CREATE TABLE magic_links (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
-  token TEXT UNIQUE NOT NULL,
-  expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
-  used_at TIMESTAMP WITH TIME ZONE,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
 -- Create lists table
@@ -38,9 +29,6 @@ CREATE TABLE lists (
   name TEXT NOT NULL DEFAULT 'My Book List',
   share_url TEXT UNIQUE NOT NULL,
   user_id UUID REFERENCES users(id) ON DELETE CASCADE,
-  -- Exact location (private, not exposed to public)
-  exact_latitude DECIMAL(10, 8),
-  exact_longitude DECIMAL(11, 8),
   -- Fuzzy location (public, within ~300m radius)
   public_latitude DECIMAL(10, 8),
   public_longitude DECIMAL(11, 8),
@@ -49,6 +37,14 @@ CREATE TABLE lists (
   city TEXT,
   country TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Exact location (private): only the owner sees it, or everyone for mini libraries
+CREATE TABLE list_exact_locations (
+  list_id UUID PRIMARY KEY REFERENCES lists(id) ON DELETE CASCADE,
+  latitude DECIMAL(10, 8) NOT NULL,
+  longitude DECIMAL(11, 8) NOT NULL,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -72,8 +68,6 @@ CREATE TABLE favorites (
 
 -- Create indexes for better performance
 CREATE INDEX idx_users_email ON users(email);
-CREATE INDEX idx_magic_links_token ON magic_links(token);
-CREATE INDEX idx_magic_links_user_id ON magic_links(user_id);
 CREATE INDEX idx_lists_share_url ON lists(share_url);
 CREATE INDEX idx_lists_user_id ON lists(user_id);
 CREATE INDEX idx_list_books_list_id ON list_books(list_id);
@@ -85,14 +79,14 @@ CREATE INDEX idx_favorites_list_id ON favorites(list_id);
 
 -- Enable Row Level Security (RLS)
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
-ALTER TABLE magic_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE list_exact_locations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE books ENABLE ROW LEVEL SECURITY;
 ALTER TABLE lists ENABLE ROW LEVEL SECURITY;
 ALTER TABLE list_books ENABLE ROW LEVEL SECURITY;
 ALTER TABLE favorites ENABLE ROW LEVEL SECURITY;
 
--- No policies: RLS denies everything to anon/authenticated.
--- The app does not use Supabase Auth; all access goes through the Next.js API
--- routes with the service-role key, which bypasses RLS. The anon key is public,
--- so any policy here would be open to anyone on the internet.
-REVOKE ALL ON users, magic_links, books, lists, list_books, favorites FROM anon, authenticated;
+-- Policies, the auth trigger and grants live in the migrations:
+--   supabase/migrations/20261211000000_supabase_auth_and_rls.sql
+--   supabase/migrations/20261211000100_drop_open_policies.sql
+-- Login is Supabase Auth (magic link). The app only uses the anon key with
+-- the user's session; RLS decides what each user may read and change.
