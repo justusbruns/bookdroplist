@@ -1,116 +1,33 @@
-# Book Drop List
+# Leesplank
 
-Transform photos of books into beautiful, instantly shareable lists with AI-powered recognition.
+Fotografeer je boekenplank, vink aan wat klopt, deel één link. Buren zien wat ze bij jou kunnen lenen, kopen of meenemen, met de fietstijd erbij.
 
-## Features
+## Wat het doet
 
-- **Photo to List Magic**: Upload a photo of books and get an instant, shareable list
-- **AI Recognition**: Google Gemini Vision API extracts book titles and authors from images
-- **Rich Metadata**: Automatic enrichment with covers, descriptions, and publication info
-- **Instant Sharing**: Every list gets a unique, shareable URL
-- **Beautiful Display**: Clean, visual interface with cover image grids
-- **Mobile Optimized**: Responsive design for all devices
+- **Foto → checklist → lijst**: Gemini leest de ruggen, Open Library koppelt elk boek aan een *werk* (editie-onafhankelijk). Onzekere herkenningen staan uitgevinkt. De foto wordt alleen gelezen, nooit bewaard.
+- **Status per lijst, per boek aan te passen**: Heb ik · Te leen · Te koop (met prijs) · Weg te geven · Gezocht.
+- **Publieke lijstpagina** `/l/{slug}` met 3D-omslagen en een OG-afbeelding voor het delen.
+- **Heb ik / Wil ik** op andermans lijst zet het boek in je eigen automatische lijst.
+- **Vraag aan**: een korte vraag aan de eigenaar, zichtbaar onder *Mijn lijsten*.
+- **Iedereen met de link mag aanvullen**: voor een minibieb of gedeelde kast; een nieuwe foto markeert bestaande boeken als *weer gezien*.
+- **Zoeken in de buurt** `/zoek`: op titel of schrijver, met fietsminuten en een OpenStreetMap-kaart. Openbare plekken staan als pin, thuislocaties als cirkel en zijn afgerond op ongeveer 500 m.
 
-## Tech Stack
+## Techniek
 
-- **Frontend**: Next.js 15 with TypeScript and Tailwind CSS
-- **Backend**: Supabase (PostgreSQL database, file storage)
-- **AI**: Google Gemini Vision API for image processing
-- **Book Data**: Open Library API for metadata enrichment
-- **Deployment**: Vercel
+- Next.js 16 (App Router), React 19, Tailwind CSS v4, lucide-react, Leaflet en OSM
+- Supabase: Postgres, Auth met een magic link, Row Level Security. Geen service-role key: alle toegang loopt via de anon key plus de sessie van de gebruiker.
+- Google Gemini voor de herkenning, Open Library voor de boekdata, Nominatim voor geocoding
 
-## Getting Started
+## Lokaal draaien
 
-### Prerequisites
+```bash
+cp .env.example .env.local   # NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, GEMINI_API_KEY
+npm install
+npm run dev
+```
 
-1. **Supabase Account**: Create a project at [supabase.com](https://supabase.com)
-2. **Google Gemini API Key**: Get one from [Google AI Studio](https://aistudio.google.com/)
+Optioneel: `GEMINI_MODEL` (standaard `gemini-flash-latest`) en `NEXT_PUBLIC_SITE_URL` (domein voor de inloglinks).
 
-### Setup
+## Database
 
-1. **Clone and install dependencies**:
-   ```bash
-   git clone <your-repo>
-   cd bookdroplist
-   npm install
-   ```
-
-2. **Set up environment variables**:
-   ```bash
-   cp .env.example .env.local
-   ```
-   Fill in your Supabase and Gemini API credentials.
-
-3. **Set up Supabase database**:
-   - Go to your Supabase project dashboard
-   - Navigate to SQL Editor
-   - Run the SQL from `sql/schema.sql` to create tables and policies
-
-4. **Run the development server**:
-   ```bash
-   npm run dev
-   ```
-
-5. **Open [http://localhost:3000](http://localhost:3000)** in your browser
-
-## Deployment
-
-### Vercel Deployment
-
-1. **Push to GitHub**: Make sure your code is in a GitHub repository
-
-2. **Connect to Vercel**:
-   - Go to [vercel.com](https://vercel.com)
-   - Import your GitHub repository
-   - Vercel will auto-detect it's a Next.js project
-
-3. **Set Environment Variables** in Vercel:
-   - `NEXT_PUBLIC_SUPABASE_URL`: Your Supabase project URL
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Your Supabase anon key
-   - `NEXT_PUBLIC_SITE_URL`: The public URL of the site, used in magic links
-   - `GEMINI_API_KEY`: Your Google Gemini API key
-   - `GOOGLE_MAPS_API_KEY`: For geocoding locations
-
-   The app does not use the Supabase service-role key: all database access
-   runs as the logged-in user and is checked by Row Level Security.
-
-4. **Configure Supabase Auth** (Authentication settings in the Supabase dashboard):
-   - Site URL: your production URL
-   - Redirect URLs: add `https://<your-domain>/api/auth/verify`
-   - Optional: custom SMTP (e.g. Resend) for branded emails and higher limits
-
-5. **Deploy**: Vercel will automatically deploy your app
-
-### Environment Variables
-
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL | Yes |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase anonymous key | Yes |
-| `NEXT_PUBLIC_SITE_URL` | Public site URL for magic links (defaults to the request origin) | Recommended |
-| `GEMINI_API_KEY` | Google Gemini API key | Yes |
-| `GOOGLE_MAPS_API_KEY` | Google Maps geocoding | For locations |
-
-## Usage
-
-1. **Upload a Photo**: Take or upload a photo containing books
-2. **AI Processing**: Gemini Vision extracts book titles and authors
-3. **Get Your List**: View your beautiful book list with covers and metadata
-4. **Share**: Every list gets a unique URL for instant sharing
-
-## API Endpoints
-
-- `POST /api/process-image`: Process uploaded image and create book list
-- `GET /api/lists/[shareUrl]`: Get book list by share URL
-- `PUT /api/lists/[shareUrl]`: Update list name
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Submit a pull request
-
-## License
-
-MIT License - see LICENSE file for details
+De migraties staan in `supabase/migrations`. `20261211000100_drop_open_policies.sql` (fase B) haalt de oude open policies en de `exact_*`-kolommen weg. Die draai je pas als inloggen live werkt.

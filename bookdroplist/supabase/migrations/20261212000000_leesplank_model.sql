@@ -63,8 +63,8 @@ BEGIN
     IF NEW.public_longitude IS NOT NULL THEN
       NEW.public_longitude := round(NEW.public_longitude / 0.0075) * 0.0075;
     END IF;
-    NEW.exact_latitude := NULL;
-    NEW.exact_longitude := NULL;
+    -- Clear the old exact_* columns if they still exist (phase B drops them)
+    NEW := jsonb_populate_record(NEW, '{"exact_latitude": null, "exact_longitude": null}'::jsonb);
   END IF;
   RETURN NEW;
 END;

@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   try {
     const supabase = await createSupabaseServerClient()
     if (!supabase) {
-      return NextResponse.redirect(new URL('/?error=verification-failed', request.url))
+      return NextResponse.redirect(new URL('/inloggen?fout=1', request.url))
     }
 
     let error: unknown = null
@@ -25,17 +25,17 @@ export async function GET(request: NextRequest) {
     } else if (tokenHash && type) {
       ({ error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type }))
     } else {
-      return NextResponse.redirect(new URL('/?error=missing-token', request.url))
+      return NextResponse.redirect(new URL('/inloggen?fout=1', request.url))
     }
 
     if (error) {
       console.error('Magic link verification failed:', error)
-      return NextResponse.redirect(new URL('/?error=invalid-token', request.url))
+      return NextResponse.redirect(new URL('/inloggen?fout=1', request.url))
     }
 
     return NextResponse.redirect(new URL(next, request.url))
   } catch (error) {
     console.error('Error in magic link verification:', error)
-    return NextResponse.redirect(new URL('/?error=verification-failed', request.url))
+    return NextResponse.redirect(new URL('/inloggen?fout=1', request.url))
   }
 }

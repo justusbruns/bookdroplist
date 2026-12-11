@@ -1,14 +1,13 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 
-export async function POST() {
+// Plain form POST from Mijn lijsten: sign out and go home
+export async function POST(request: NextRequest) {
   try {
     const supabase = await createSupabaseServerClient()
     await supabase?.auth.signOut()
-
-    return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Error logging out:', error)
-    return NextResponse.json({ error: 'Failed to log out' }, { status: 500 })
   }
+  return NextResponse.redirect(new URL('/', request.url), 303)
 }
