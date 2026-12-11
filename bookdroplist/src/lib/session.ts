@@ -1,31 +1,23 @@
-import { cookies } from 'next/headers'
-import type { User } from './auth'
+import { createSupabaseServerClient } from './supabase'
 
 export interface SessionData {
   userId: string
   email: string
-  expires: number
 }
 
 export async function getSession(): Promise<SessionData | null> {
   try {
-    const cookieStore = await cookies()
-    const sessionCookie = cookieStore.get('auth-session')
+    const supabase = await createSupabaseServerClient()
+    if (!supabase) return null
 
-    if (!sessionCookie?.value) {
+    // getUser() checks the token with Supabase Auth; getSession() would only
+    // trust what is in the cookie.
+    const { data: { user }, error } = await supabase.auth.getUser()
+    if (error || !user || !user.email) {
       return null
     }
 
-    const sessionData: SessionData = JSON.parse(sessionCookie.value)
-
-    // Check if session has expired
-    if (Date.now() > sessionData.expires) {
-      // Session expired, clear cookie
-      cookieStore.delete('auth-session')
-      return null
-    }
-
-    return sessionData
+    return { userId: user.id, email: user.email }
   } catch (error) {
     console.error('Error getting session:', error)
     return null
@@ -40,19 +32,4 @@ export async function requireAuth(): Promise<SessionData> {
   }
 
   return session
-}
-
-export async function getUserFromSession(): Promise<User | null> {
-  const session = await getSession()
-
-  if (!session) {
-    return null
-  }
-
-  return {
-    id: session.userId,
-    email: session.email,
-    created_at: '', // We could fetch full user data if needed
-    last_login: ''
-  }
 }

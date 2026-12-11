@@ -1,18 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/session'
-import { supabaseAdmin } from '@/lib/supabase'
+import { createSupabaseServerClient } from '@/lib/supabase'
 
 export async function GET() {
   try {
     const session = await requireAuth()
 
-    if (!supabaseAdmin) {
+    const db = await createSupabaseServerClient()
+
+    if (!db) {
       return NextResponse.json({ error: 'Service not configured' }, { status: 500 })
     }
 
     // Get user's favorite lists with details
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: favorites, error } = await (supabaseAdmin as any)
+    const { data: favorites, error } = await (db as any)
       .from('favorites')
       .select(`
         *,
@@ -54,13 +56,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'List ID is required' }, { status: 400 })
     }
 
-    if (!supabaseAdmin) {
+    const db = await createSupabaseServerClient()
+
+    if (!db) {
       return NextResponse.json({ error: 'Service not configured' }, { status: 500 })
     }
 
     // Check if list exists
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: list, error: listError } = await (supabaseAdmin as any)
+    const { data: list, error: listError } = await (db as any)
       .from('lists')
       .select('id, user_id')
       .eq('id', listId)
@@ -77,7 +81,7 @@ export async function POST(request: NextRequest) {
 
     // Add to favorites
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error: favoriteError } = await (supabaseAdmin as any)
+    const { error: favoriteError } = await (db as any)
       .from('favorites')
       .insert({
         user_id: session.userId,
@@ -108,13 +112,15 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'List ID is required' }, { status: 400 })
     }
 
-    if (!supabaseAdmin) {
+    const db = await createSupabaseServerClient()
+
+    if (!db) {
       return NextResponse.json({ error: 'Service not configured' }, { status: 500 })
     }
 
     // Remove from favorites
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error } = await (supabaseAdmin as any)
+    const { error } = await (db as any)
       .from('favorites')
       .delete()
       .eq('user_id', session.userId)

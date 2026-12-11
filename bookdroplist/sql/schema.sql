@@ -14,22 +14,13 @@ CREATE TABLE books (
   UNIQUE(title, author)
 );
 
--- Create users table
+-- Create users table (one row per Supabase Auth user, same id; filled by the
+-- on_auth_user_created trigger, see supabase/migrations)
 CREATE TABLE users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   email TEXT UNIQUE NOT NULL,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   last_login TIMESTAMP WITH TIME ZONE
-);
-
--- Create magic links table (temporary authentication tokens)
-CREATE TABLE magic_links (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
-  token TEXT UNIQUE NOT NULL,
-  expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
-  used_at TIMESTAMP WITH TIME ZONE,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
 -- Create lists table
@@ -38,9 +29,6 @@ CREATE TABLE lists (
   name TEXT NOT NULL DEFAULT 'My Book List',
   share_url TEXT UNIQUE NOT NULL,
   user_id UUID REFERENCES users(id) ON DELETE CASCADE,
-  -- Exact location (private, not exposed to public)
-  exact_latitude DECIMAL(10, 8),
-  exact_longitude DECIMAL(11, 8),
   -- Fuzzy location (public, within ~300m radius)
   public_latitude DECIMAL(10, 8),
   public_longitude DECIMAL(11, 8),
@@ -49,6 +37,14 @@ CREATE TABLE lists (
   city TEXT,
   country TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Exact location (private): only the owner sees it, or everyone for mini libraries
+CREATE TABLE list_exact_locations (
+  list_id UUID PRIMARY KEY REFERENCES lists(id) ON DELETE CASCADE,
+  latitude DECIMAL(10, 8) NOT NULL,
+  longitude DECIMAL(11, 8) NOT NULL,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -72,8 +68,6 @@ CREATE TABLE favorites (
 
 -- Create indexes for better performance
 CREATE INDEX idx_users_email ON users(email);
-CREATE INDEX idx_magic_links_token ON magic_links(token);
-CREATE INDEX idx_magic_links_user_id ON magic_links(user_id);
 CREATE INDEX idx_lists_share_url ON lists(share_url);
 CREATE INDEX idx_lists_user_id ON lists(user_id);
 CREATE INDEX idx_list_books_list_id ON list_books(list_id);
@@ -85,80 +79,14 @@ CREATE INDEX idx_favorites_list_id ON favorites(list_id);
 
 -- Enable Row Level Security (RLS)
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
-ALTER TABLE magic_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE list_exact_locations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE books ENABLE ROW LEVEL SECURITY;
 ALTER TABLE lists ENABLE ROW LEVEL SECURITY;
 ALTER TABLE list_books ENABLE ROW LEVEL SECURITY;
 ALTER TABLE favorites ENABLE ROW LEVEL SECURITY;
 
--- Create policies for users table
-CREATE POLICY "Users can read their own data" ON users
-  FOR SELECT USING (auth.uid()::text = id::text);
-
-CREATE POLICY "Allow user creation" ON users
-  FOR INSERT WITH CHECK (true);
-
--- Create policies for magic_links table
-CREATE POLICY "Allow magic link creation" ON magic_links
-  FOR INSERT WITH CHECK (true);
-
-CREATE POLICY "Allow magic link verification" ON magic_links
-  FOR SELECT USING (true);
-
-CREATE POLICY "Allow magic link updates" ON magic_links
-  FOR UPDATE USING (true);
-
--- Create policies for books table
-CREATE POLICY "Allow public read access on books" ON books
-  FOR SELECT USING (true);
-
-CREATE POLICY "Allow authenticated insert on books" ON books
-  FOR INSERT WITH CHECK (true);
-
--- Create policies for lists table
-CREATE POLICY "Allow public read access on lists" ON lists
-  FOR SELECT USING (true);
-
-CREATE POLICY "Users can create lists" ON lists
-  FOR INSERT WITH CHECK (true);
-
-CREATE POLICY "Users can update their own lists" ON lists
-  FOR UPDATE USING (auth.uid()::text = user_id::text);
-
-CREATE POLICY "Users can delete their own lists" ON lists
-  FOR DELETE USING (auth.uid()::text = user_id::text);
-
--- Create policies for list_books table
-CREATE POLICY "Allow public read access on list_books" ON list_books
-  FOR SELECT USING (true);
-
-CREATE POLICY "Allow authenticated insert on list_books" ON list_books
-  FOR INSERT WITH CHECK (true);
-
-CREATE POLICY "Users can update their list_books" ON list_books
-  FOR UPDATE USING (
-    EXISTS (
-      SELECT 1 FROM lists
-      WHERE lists.id = list_books.list_id
-      AND lists.user_id::text = auth.uid()::text
-    )
-  );
-
-CREATE POLICY "Users can delete their list_books" ON list_books
-  FOR DELETE USING (
-    EXISTS (
-      SELECT 1 FROM lists
-      WHERE lists.id = list_books.list_id
-      AND lists.user_id::text = auth.uid()::text
-    )
-  );
-
--- Create policies for favorites table
-CREATE POLICY "Users can read their own favorites" ON favorites
-  FOR SELECT USING (auth.uid()::text = user_id::text);
-
-CREATE POLICY "Users can add favorites" ON favorites
-  FOR INSERT WITH CHECK (auth.uid()::text = user_id::text);
-
-CREATE POLICY "Users can remove their favorites" ON favorites
-  FOR DELETE USING (auth.uid()::text = user_id::text);
+-- Policies, the auth trigger and grants live in the migrations:
+--   supabase/migrations/20261211000000_supabase_auth_and_rls.sql
+--   supabase/migrations/20261211000100_drop_open_policies.sql
+-- Login is Supabase Auth (magic link). The app only uses the anon key with
+-- the user's session; RLS decides what each user may read and change.

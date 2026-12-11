@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase, supabaseAdmin } from '@/lib/supabase'
+import { createSupabaseServerClient } from '@/lib/supabase'
 import { getSession } from '@/lib/session'
 import type { Book } from '@/types'
 import { Tables } from '@/types/supabase'
@@ -9,7 +9,8 @@ export async function GET(
   { params }: { params: Promise<{ shareUrl: string }> }
 ) {
   try {
-    if (!supabase) {
+    const db = await createSupabaseServerClient()
+    if (!db) {
       return NextResponse.json({ error: 'Service not configured' }, { status: 500 })
     }
 
@@ -17,7 +18,7 @@ export async function GET(
     const session = await getSession()
 
     // Get the list
-    const { data: list, error: listError } = await supabase
+    const { data: list, error: listError } = await db
       .from('lists')
       .select('*')
       .eq('share_url', shareUrl)
@@ -27,12 +28,12 @@ export async function GET(
       return NextResponse.json({ error: 'List not found' }, { status: 404 })
     }
 
-    // Get books for this list using admin client to bypass RLS
-    if (!supabaseAdmin) {
+    // Get books for this list
+    if (!db) {
       return NextResponse.json({ error: 'Service not properly configured' }, { status: 500 })
     }
 
-    const { data: listBookLinks, error: listBooksError } = await supabaseAdmin
+    const { data: listBookLinks, error: listBooksError } = await db
       .from('list_books')
       .select('book_id, position')
       .eq('list_id', list.id)
@@ -48,8 +49,8 @@ export async function GET(
     let books: Book[] = []
 
     if (bookIds.length > 0) {
-      // Get book details for the collected IDs, also using admin client
-      const { data: bookDetails, error: booksError } = await supabaseAdmin!
+      // Get book details for the collected IDs, also
+      const { data: bookDetails, error: booksError } = await db!
         .from('books')
         .select('*')
         .in('id', bookIds)
@@ -74,8 +75,18 @@ export async function GET(
     // For mini libraries, any authenticated user can edit (community managed)
     const canEdit = isOwner || (list.purpose === 'minilibrary' && !!session)
 
-    // Show exact location only for mini libraries, hide for other purposes
+    // Exact location is shown only for mini libraries (a public book box).
+    // RLS on list_exact_locations enforces the same rule.
     const isMiniLibrary = list.purpose === 'minilibrary'
+    let exactLocation: { latitude: number; longitude: number } | null = null
+    if (isMiniLibrary) {
+      const { data: loc } = await db
+        .from('list_exact_locations')
+        .select('latitude, longitude')
+        .eq('list_id', list.id)
+        .maybeSingle()
+      exactLocation = loc as { latitude: number; longitude: number } | null
+    }
 
     return NextResponse.json({
       ...list,
@@ -84,8 +95,8 @@ export async function GET(
       canEdit,
       isManager: isOwner, // Only the owner is the manager who can change name/location
       // Show exact coordinates only for mini libraries
-      exact_latitude: isMiniLibrary ? list.exact_latitude : undefined,
-      exact_longitude: isMiniLibrary ? list.exact_longitude : undefined
+      exact_latitude: exactLocation?.latitude ?? undefined,
+      exact_longitude: exactLocation?.longitude ?? undefined
     })
 
   } catch (error) {
@@ -102,7 +113,8 @@ export async function PUT(
   { params }: { params: Promise<{ shareUrl: string }> }
 ) {
   try {
-    if (!supabase) {
+    const db = await createSupabaseServerClient()
+    if (!db) {
       return NextResponse.json({ error: 'Service not configured' }, { status: 500 })
     }
 
@@ -115,7 +127,7 @@ export async function PUT(
     }
 
     // First, verify the list exists and check permissions
-    const { data: existingList, error: findError } = await (supabase)
+    const { data: existingList, error: findError } = await (db)
       .from('lists')
       .select('id, user_id, purpose')
       .eq('share_url', shareUrl)
@@ -128,39 +140,14 @@ export async function PUT(
       return NextResponse.json({ error: 'List not found' }, { status: 404 })
     }
 
-    const isOwner = existingList.user_id === session.userId
-    const isMiniLibrary = existingList.purpose === 'minilibrary'
-    const canEdit = isOwner || isMiniLibrary
-
-    console.log('Checking permissions:', {
-      listUserId: existingList.user_id,
-      sessionUserId: session.userId,
-      isOwner,
-      isMiniLibrary,
-      canEdit
-    })
-
-    if (!canEdit) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
-    }
-
-    // For mini libraries, only owners can change name and purpose
-    if (isMiniLibrary && !isOwner && (name !== undefined || purpose !== undefined)) {
-      return NextResponse.json({
-        error: 'Only the manager can change the name or purpose of a mini library'
-      }, { status: 403 })
+    // Only the owner (the "manager" of a mini library) changes name, purpose
+    // and description. Others may edit a mini library's books, not the list.
+    if (existingList.user_id !== session.userId) {
+      return NextResponse.json({ error: 'Only the owner can change this list' }, { status: 403 })
     }
 
     // Now update the list using the ID (more reliable than shareUrl)
     console.log('Attempting update:', { listId: existingList.id, newName: name, newPurpose: purpose })
-
-    // Use admin client to bypass RLS for this authorized update
-    if (!supabaseAdmin) {
-      console.error('Admin client not available - missing SUPABASE_SERVICE_ROLE_KEY')
-      return NextResponse.json({ error: 'Admin service not configured' }, { status: 500 })
-    }
-
-    console.log('Using admin client for update operation')
 
     // Prepare update object - only include fields that are provided
     const updateData: { name?: string; purpose?: string; description?: string } = {}
@@ -168,7 +155,7 @@ export async function PUT(
     if (purpose !== undefined) updateData.purpose = purpose
     if (description !== undefined) updateData.description = description
 
-    const { data, error } = await (supabaseAdmin as any)
+    const { data, error } = await (db as any)
       .from('lists')
       .update(updateData)
       .eq('id', existingList.id)
@@ -181,9 +168,9 @@ export async function PUT(
       return NextResponse.json({ error: 'Failed to update list' }, { status: 500 })
     }
 
-    // If no data returned, it might be an RLS policy issue
+    // No rows back means RLS refused the update
     if (!data || data.length === 0) {
-      console.error('Update succeeded but no data returned - likely RLS policy issue')
+      console.error('Update returned no rows - refused by RLS')
       return NextResponse.json({ error: 'Update failed due to permissions' }, { status: 403 })
     }
 

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/session'
-import { supabaseAdmin } from '@/lib/supabase'
+import { createSupabaseServerClient } from '@/lib/supabase'
 
 export async function DELETE(
   request: NextRequest,
@@ -10,13 +10,15 @@ export async function DELETE(
     const session = await requireAuth()
     const { shareUrl } = await params
 
-    if (!supabaseAdmin) {
+    const db = await createSupabaseServerClient()
+
+    if (!db) {
       return NextResponse.json({ error: 'Service not configured' }, { status: 500 })
     }
 
     // Verify the list belongs to the user
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: list, error: listError } = await (supabaseAdmin as any)
+    const { data: list, error: listError } = await (db as any)
       .from('lists')
       .select('id, user_id')
       .eq('share_url', shareUrl)
@@ -32,7 +34,7 @@ export async function DELETE(
 
     // Delete the list (cascade will handle related records)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error: deleteError } = await (supabaseAdmin as any)
+    const { error: deleteError } = await (db as any)
       .from('lists')
       .delete()
       .eq('id', list.id)

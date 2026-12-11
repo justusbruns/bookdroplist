@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { extractBooksFromImage } from '@/lib/gemini'
 import { enrichBookData, getBookByISBN } from '@/lib/openLibrary'
 import { geocodeLocation, fuzzLocation } from '@/lib/location'
-import { supabase } from '@/lib/supabase'
+import { createSupabaseServerClient } from '@/lib/supabase'
 import { requireAuth } from '@/lib/session'
 import { v4 as uuidv4 } from 'uuid'
 import type { Book } from '@/types'
@@ -17,7 +17,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
     }
 
-    if (!supabase) {
+    const db = await createSupabaseServerClient()
+
+    if (!db) {
       return NextResponse.json({ error: 'Service not configured' }, { status: 500 })
     }
 
@@ -105,7 +107,7 @@ export async function POST(request: NextRequest) {
 
       // Insert book into database (ignore conflicts for now)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: insertedBook, error: bookError } = await (supabase as any)
+      const { data: insertedBook, error: bookError } = await (db as any)
         .from('books')
         .insert(book)
         .select()
@@ -118,7 +120,7 @@ export async function POST(request: NextRequest) {
         if (bookError.code === '23505') {
           console.log('Book already exists, fetching existing book')
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const { data: existingBook } = await (supabase as any)
+          const { data: existingBook } = await (db as any)
             .from('books')
             .select('*')
             .eq('title', book.title)
@@ -145,6 +147,7 @@ export async function POST(request: NextRequest) {
 
     // Process location if provided
     let locationData = {}
+    let exactLocation: { latitude: number; longitude: number } | null = null
     if (latitude && longitude) {
       const lat = parseFloat(latitude)
       const lng = parseFloat(longitude)
@@ -155,9 +158,8 @@ export async function POST(request: NextRequest) {
       // Create fuzzy location for privacy
       const fuzzyLocation = fuzzLocation(lat, lng)
 
+      exactLocation = { latitude: lat, longitude: lng }
       locationData = {
-        exact_latitude: lat,
-        exact_longitude: lng,
         public_latitude: fuzzyLocation.latitude,
         public_longitude: fuzzyLocation.longitude,
         location_name: geocodeResult?.location_name,
@@ -171,7 +173,7 @@ export async function POST(request: NextRequest) {
     const listId = uuidv4()
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error: listError } = await (supabase as any)
+    const { error: listError } = await (db as any)
       .from('lists')
       .insert({
         id: listId,
@@ -186,6 +188,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to create list' }, { status: 500 })
     }
 
+    // The exact spot is private (only the owner sees it) and lives in its own table
+    if (exactLocation) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { error: locError } = await (db as any)
+        .from('list_exact_locations')
+        .insert({ list_id: listId, ...exactLocation })
+      if (locError) {
+        console.error('Error saving exact location:', locError)
+      }
+    }
+
     console.log('Linking books to list:', { listId, bookIds: books.map(b => b.id) })
 
     // Link books to the list
@@ -193,7 +206,7 @@ export async function POST(request: NextRequest) {
       console.log(`Linking book ${i + 1}/${books.length}:`, books[i])
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { error: linkError } = await (supabase as any)
+      const { error: linkError } = await (db as any)
         .from('list_books')
         .insert({
           list_id: listId,

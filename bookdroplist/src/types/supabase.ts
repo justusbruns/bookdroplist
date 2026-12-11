@@ -128,13 +128,40 @@ export type Database = {
           },
         ]
       }
+      list_exact_locations: {
+        Row: {
+          latitude: number
+          list_id: string
+          longitude: number
+          updated_at: string | null
+        }
+        Insert: {
+          latitude: number
+          list_id: string
+          longitude: number
+          updated_at?: string | null
+        }
+        Update: {
+          latitude?: number
+          list_id?: string
+          longitude?: number
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "list_exact_locations_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: true
+            referencedRelation: "lists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lists: {
         Row: {
           city: string | null
           country: string | null
           created_at: string | null
-          exact_latitude: number | null
-          exact_longitude: number | null
           id: string
           location_name: string | null
           name: string
@@ -149,8 +176,6 @@ export type Database = {
           city?: string | null
           country?: string | null
           created_at?: string | null
-          exact_latitude?: number | null
-          exact_longitude?: number | null
           id?: string
           location_name?: string | null
           name?: string
@@ -165,8 +190,6 @@ export type Database = {
           city?: string | null
           country?: string | null
           created_at?: string | null
-          exact_latitude?: number | null
-          exact_longitude?: number | null
           id?: string
           location_name?: string | null
           name?: string
@@ -180,41 +203,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "lists_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      magic_links: {
-        Row: {
-          created_at: string | null
-          expires_at: string
-          id: string
-          token: string
-          used_at: string | null
-          user_id: string | null
-        }
-        Insert: {
-          created_at?: string | null
-          expires_at: string
-          id?: string
-          token: string
-          used_at?: string | null
-          user_id?: string | null
-        }
-        Update: {
-          created_at?: string | null
-          expires_at?: string
-          id?: string
-          token?: string
-          used_at?: string | null
-          user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "magic_links_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "users"

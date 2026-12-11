@@ -1,16 +1,14 @@
 import { NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
+import { createSupabaseServerClient } from '@/lib/supabase'
 
 export async function POST() {
   try {
-    const cookieStore = await cookies()
-
-    // Clear the session cookie
-    cookieStore.delete('auth-session')
+    const supabase = await createSupabaseServerClient()
+    await supabase?.auth.signOut()
 
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('Error in logout:', error)
-    return NextResponse.json({ error: 'Failed to logout' }, { status: 500 })
+    console.error('Error logging out:', error)
+    return NextResponse.json({ error: 'Failed to log out' }, { status: 500 })
   }
 }
