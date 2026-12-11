@@ -1,9 +1,9 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
-// Keeps the Supabase Auth session fresh: the access token is short-lived, and
+// Next.js proxy (formerly "middleware"). Keeps the Supabase Auth session fresh: the access token is short-lived, and
 // refreshing it here writes the new tokens back to the browser's cookies.
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
