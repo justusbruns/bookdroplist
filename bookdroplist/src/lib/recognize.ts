@@ -164,7 +164,7 @@ export async function readPhotos(files: File[], onRead: (r: Read) => void): Prom
     const data = Buffer.from(await file.arrayBuffer())
     jobs.push(readImage(data, file.type || 'image/jpeg', add()))
     // Tiles cost a call each: only for one or two photos
-    if (files.length <= 2) {
+    if (files.length <= 2 && process.env.RECOGNIZE_TILES !== 'off') {
       const crops = await tiles(data).catch(() => [])
       for (const crop of crops) jobs.push(readImage(crop, 'image/jpeg', add(), true))
     }
