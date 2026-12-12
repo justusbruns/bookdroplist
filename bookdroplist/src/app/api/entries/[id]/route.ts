@@ -8,7 +8,7 @@ export const DELETE = handle(async (_request: NextRequest, { params }: Ctx) => {
   const { id } = await params
   const { client } = await authed()
   const { data, error } = await client.from('list_books').delete().eq('id', id).select('id')
-  if (error) throw new HttpError(500, 'Verwijderen lukte niet')
-  if (!data?.length) throw new HttpError(403, 'Je kunt dit boek niet verwijderen')
+  if (error) throw new HttpError(500, { nl: 'Verwijderen lukte niet', en: 'Deleting failed' })
+  if (!data?.length) throw new HttpError(403, { nl: 'Je kunt dit boek niet verwijderen', en: 'You cannot remove this book' })
   return NextResponse.json({ ok: true })
 })

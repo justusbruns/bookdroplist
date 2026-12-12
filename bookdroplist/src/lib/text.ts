@@ -1,3 +1,5 @@
+import type { Locale } from './i18n'
+
 /** Lower case, accents stripped, anything but letters and digits to single spaces */
 export function normalize(s: string): string {
   return s
@@ -22,8 +24,9 @@ export function sameTitle(a: string, b: string): boolean {
   return shared / Math.min(wa.length, wb.size) >= 0.6
 }
 
-/** "1 boek", "3 boeken" */
-export function bookCount(n: number): string {
+/** "1 boek", "3 boeken" / "1 book", "3 books" */
+export function bookCount(n: number, locale: Locale = 'nl'): string {
+  if (locale === 'en') return `${n} ${n === 1 ? 'book' : 'books'}`
   return `${n} ${n === 1 ? 'boek' : 'boeken'}`
 }
 

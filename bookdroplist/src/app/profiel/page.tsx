@@ -10,6 +10,7 @@ import NameForm from '@/components/profile/NameForm'
 import PublicPage from '@/components/profile/PublicPage'
 import { suggestHandle } from '@/lib/handle'
 import ThemeToggle from '@/components/ThemeToggle'
+import LanguageSelect from '@/components/i18n/LanguageSelect'
 
 export const metadata = { title: 'Profiel' }
 
@@ -63,6 +64,13 @@ export default async function ProfilePage() {
         </span>
         <ChevronRight className="size-5 text-muted-foreground" />
       </Link>
+
+      <section className="card mt-4 flex items-center justify-between gap-3 p-5">
+        <label htmlFor="profile-language" className="font-medium">
+          Taal
+        </label>
+        <LanguageSelect id="profile-language" className="-mr-3" />
+      </section>
 
       <section className="card mt-4 flex items-center justify-between gap-3 p-5">
         <span className="font-medium">Weergave</span>

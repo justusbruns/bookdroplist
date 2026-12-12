@@ -6,11 +6,11 @@ export const POST = handle(async (request: NextRequest) => {
   const { client, session } = await authed()
   const data = await body(request)
   const books = parseBooks(data.books)
-  if (!books.length) throw new HttpError(400, 'Kies minstens één boek')
+  if (!books.length) throw new HttpError(400, { nl: 'Kies minstens één boek', en: 'Choose at least one book' })
   const name = typeof data.title === 'string' ? data.title.trim().slice(0, 120) : ''
 
   const saved = await upsertWorks(client, books)
-  if (!saved.length) throw new HttpError(502, 'De boeken konden niet worden opgeslagen')
+  if (!saved.length) throw new HttpError(502, { nl: 'De boeken konden niet worden opgeslagen', en: 'The books could not be saved' })
 
   const list = await createList(client, {
     userId: session.userId,

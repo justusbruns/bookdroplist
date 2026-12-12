@@ -4,13 +4,26 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { THEME_KEY, applyTheme, type ThemeChoice } from '@/lib/theme'
 import { cn } from '@/lib/cn'
+import { messages } from '@/lib/i18n'
+import { useT } from './i18n/LocaleProvider'
 
 const ORDER: ThemeChoice[] = ['system', 'light', 'dark']
-const LABEL: Record<ThemeChoice, string> = {
-  system: 'Thema: volgt je apparaat',
-  light: 'Thema: licht',
-  dark: 'Thema: donker',
-}
+const m = messages(
+  {
+    system: 'Thema: volgt je apparaat',
+    light: 'Thema: licht',
+    dark: 'Thema: donker',
+    prefix: 'Thema: ',
+    switchTo: (to: string) => `Wissel naar ${to}`,
+  },
+  {
+    system: 'Theme: follows your device',
+    light: 'Theme: light',
+    dark: 'Theme: dark',
+    prefix: 'Theme: ',
+    switchTo: (to: string) => `Switch to ${to}`,
+  },
+)
 
 const listeners = new Set<() => void>()
 
@@ -33,7 +46,7 @@ function save(choice: ThemeChoice) {
   listeners.forEach((l) => l())
 }
 
-/** Cycles: apparaat → licht → donker */
+/** Cycles: device → light → dark */
 export default function ThemeToggle({ className }: { className?: string }) {
   const choice = useSyncExternalStore(subscribe, read, () => 'system' as ThemeChoice)
 
@@ -46,6 +59,8 @@ export default function ThemeToggle({ className }: { className?: string }) {
     return () => mq.removeEventListener('change', onChange)
   }, [choice])
 
+  const t = useT(m)
+  const LABEL: Record<ThemeChoice, string> = { system: t.system, light: t.light, dark: t.dark }
   const Icon = choice === 'light' ? Sun : choice === 'dark' ? Moon : Monitor
   const next = ORDER[(ORDER.indexOf(choice) + 1) % ORDER.length]
 
@@ -53,7 +68,7 @@ export default function ThemeToggle({ className }: { className?: string }) {
     <button
       type="button"
       onClick={() => save(next)}
-      aria-label={`${LABEL[choice]}. Wissel naar ${LABEL[next].replace('Thema: ', '')}`}
+      aria-label={`${LABEL[choice]}. ${t.switchTo(LABEL[next].replace(t.prefix, ''))}`}
       title={LABEL[choice]}
       className={cn(
         'inline-flex h-10 items-center gap-2 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',

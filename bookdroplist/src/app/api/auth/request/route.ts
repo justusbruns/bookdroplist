@@ -5,7 +5,7 @@ import { safeRedirectPath } from '@/lib/redirect'
 // Send a magic link. Supabase Auth sends the email and enforces its own rate limits.
 export const POST = handle(async (request: NextRequest) => {
   const { email, redirect } = await body(request)
-  if (typeof email !== 'string' || !email.includes('@')) throw new HttpError(400, 'Vul een geldig e-mailadres in')
+  if (typeof email !== 'string' || !email.includes('@')) throw new HttpError(400, { nl: 'Vul een geldig e-mailadres in', en: 'Enter a valid email address' })
 
   // The link in the email comes back to /api/auth/verify on this site.
   // NEXT_PUBLIC_SITE_URL pins the domain; otherwise the request's own origin is used.
@@ -18,8 +18,8 @@ export const POST = handle(async (request: NextRequest) => {
   })
   if (error) {
     console.error('Error sending magic link:', error)
-    if (error.status === 429) throw new HttpError(429, 'Even geduld: je kunt zo weer een link aanvragen.')
-    throw new HttpError(500, 'De link kon niet worden verstuurd')
+    if (error.status === 429) throw new HttpError(429, { nl: 'Even geduld: je kunt zo weer een link aanvragen.', en: 'One moment: you can request another link shortly.' })
+    throw new HttpError(500, { nl: 'De link kon niet worden verstuurd', en: 'The link could not be sent' })
   }
   return NextResponse.json({ ok: true })
 })

@@ -7,7 +7,7 @@ import { normalizeIsbn } from '@/lib/isbn'
 // may still turn up in Open Library.
 export const GET = handle(async (_request: NextRequest, { params }: { params: Promise<{ isbn: string }> }) => {
   const isbn = normalizeIsbn((await params).isbn)
-  if (!isbn) throw new HttpError(400, 'Geen geldig ISBN')
+  if (!isbn) throw new HttpError(400, { nl: 'Geen geldig ISBN', en: 'Not a valid ISBN' })
   const work = await lookupIsbn(isbn)
   return NextResponse.json(
     { isbn, work },
