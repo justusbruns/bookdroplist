@@ -252,26 +252,38 @@ export default function CameraScanner({
 
       <div className="bg-black px-4 pt-3" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
         {caught.length > 0 && (
-          <ul className="mb-3 max-h-[22vh] space-y-1.5 overflow-auto text-sm" aria-live="polite">
-            {caught.slice(0, 8).map((c) =>
+          // One row of fixed height, newest first: the viewfinder keeps its size
+          <ul className="-mx-4 mb-3 flex h-16 gap-2 overflow-x-auto px-4 text-xs text-white [scrollbar-width:none]" aria-live="polite">
+            {caught.map((c) =>
               c.kind === 'code' ? (
-                <li key={c.isbn} className="catch-in flex items-center gap-2">
-                  {c.pending ? <Loader2 className="size-4 shrink-0 animate-spin" /> : c.title ? <Check className="size-4 shrink-0 text-green-400" /> : <ScanBarcode className="size-4 shrink-0 text-amber-400" />}
-                  <span className="line-clamp-1">{c.pending ? c.isbn : c.title ?? `${c.isbn}: niet gevonden, typ de titel straks zelf`}</span>
+                <li
+                  key={c.isbn}
+                  className="catch-in flex h-16 w-32 shrink-0 items-start gap-1.5 rounded-lg bg-white/10 p-2"
+                  title={c.title ?? c.isbn}
+                >
+                  {c.pending ? <Loader2 className="size-3.5 shrink-0 animate-spin" /> : c.title ? <Check className="size-3.5 shrink-0 text-green-400" /> : <ScanBarcode className="size-3.5 shrink-0 text-amber-400" />}
+                  <span className="line-clamp-3 leading-tight">{c.pending ? c.isbn : c.title ?? `${c.isbn}: niet gevonden`}</span>
                 </li>
               ) : (
-                <li key={c.key} className="catch-in flex items-center gap-2">
+                <li
+                  key={c.key}
+                  className="catch-in relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-white/10"
+                  aria-label={
+                    c.count === null ? 'Plank lezen' : c.failed ? 'Deze foto kon niet worden gelezen' : c.count ? `Plank: ${bookCount(c.count)}` : 'Geen boeken gevonden op deze foto'
+                  }
+                  title={c.count === null ? 'Plank lezen…' : c.failed ? 'Deze foto kon niet worden gelezen' : c.count ? `Plank: ${bookCount(c.count)}` : 'Geen boeken gevonden'}
+                >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={c.thumb} alt="" className="h-6 w-8 shrink-0 rounded object-cover" />
-                  <span className="line-clamp-1">
+                  <img src={c.thumb} alt="" className="size-full object-cover" />
+                  <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-black/65 py-0.5 font-medium">
                     {c.count === null ? (
-                      <><Loader2 className="mr-1 inline size-4 animate-spin" /> Plank lezen…</>
+                      <Loader2 className="size-3.5 animate-spin" />
                     ) : c.failed ? (
-                      'Deze foto kon niet worden gelezen'
+                      <span className="text-amber-400">Mislukt</span>
                     ) : c.count ? (
-                      `Plank: ${bookCount(c.count)}`
+                      bookCount(c.count)
                     ) : (
-                      'Geen boeken gevonden op deze foto'
+                      <span className="text-amber-400">Geen</span>
                     )}
                   </span>
                 </li>
