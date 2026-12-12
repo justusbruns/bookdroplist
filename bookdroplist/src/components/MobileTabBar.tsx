@@ -6,12 +6,15 @@ import { usePathname } from 'next/navigation'
 import { Camera, Library, LogIn } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import PhotoButton from './flow/PhotoButton'
+import Avatar from './profile/Avatar'
 
 /**
- * Mobile menu: a floating pill within thumb reach. My lists · new photo (filled;
- * opens the camera at once), or for visitors new photo · sign in. Icons only; labels as aria-label.
+ * Mobile menu: a floating pill within thumb reach. Profile · new photo (filled;
+ * opens the camera at once) · my lists, or for visitors new photo · sign in.
+ * Icons only; labels as aria-label.
  */
-export default function MobileTabBar({ signedIn }: { signedIn: boolean }) {
+export default function MobileTabBar({ email }: { email: string | null }) {
+  const signedIn = !!email
   const pathname = usePathname()
 
   useEffect(() => {
@@ -34,6 +37,11 @@ export default function MobileTabBar({ signedIn }: { signedIn: boolean }) {
       className="fixed left-1/2 z-40 flex -translate-x-1/2 items-center gap-6 rounded-full border border-border bg-card/90 px-6 py-1 shadow-lg backdrop-blur-md md:hidden"
       style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
     >
+      {email && (
+        <Link href="/profiel" className={item(pathname.startsWith('/profiel'))} aria-label="Profiel" title="Profiel">
+          <Avatar email={email} className="size-7 text-xs" />
+        </Link>
+      )}
       {signedIn ? (
         <PhotoButton label="Foto maken" className={camera}>
           <Camera className="h-6 w-6" strokeWidth={2} />

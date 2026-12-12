@@ -5,12 +5,12 @@ import MobileTabBar from './MobileTabBar'
 import Logo from './Logo'
 import Avatar from './profile/Avatar'
 
-/** Top bar: logo + wordmark; on desktop also the menu. On phones the menu is the floating tab bar. */
+/** Top bar, scrolls with the page: logo + wordmark; on desktop also the menu and profile. On phones the menu is the floating tab bar. */
 export default function AppHeader({ email }: { email: string | null }) {
   const signedIn = !!email
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-30 border-b border-border bg-card/90 backdrop-blur-md">
+      <header className="border-b border-border bg-card">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 md:h-16 md:px-6">
           <Link
             href="/"
@@ -26,7 +26,7 @@ export default function AppHeader({ email }: { email: string | null }) {
               href="/profiel"
               aria-label="Profiel"
               title="Profiel"
-              className="ml-auto grid size-11 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:order-last md:ml-2"
+              className="hidden size-11 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:order-last md:ml-2 md:grid"
             >
               <Avatar email={email} className="size-9 text-sm" />
             </Link>
@@ -47,9 +47,7 @@ export default function AppHeader({ email }: { email: string | null }) {
           </nav>
         </div>
       </header>
-      {/* Fixed rather than sticky: iOS Safari let the sticky bar scroll away. This keeps its place. */}
-      <div aria-hidden className="h-14 shrink-0 md:h-16" />
-      <MobileTabBar signedIn={signedIn} />
+      <MobileTabBar email={email} />
     </>
   )
 }
