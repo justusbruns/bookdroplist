@@ -19,6 +19,7 @@ export interface EditorList {
   locationKind: LocationKind
   locationName: string | null
   hasLocation: boolean
+  sourceUrl: string | null
 }
 
 /** The owner's edit page: name, visibility, location and removing books. Adding happens on the list and with the camera. */

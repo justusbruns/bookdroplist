@@ -28,7 +28,7 @@ export type RecognizeEvent =
   | { type: 'read'; books: RecognizedBook[] }
   | { type: 'match'; book: RecognizedBook }
   /** From a link or text: a name for the list (the page's title) */
-  | { type: 'source'; title: string | null }
+  | { type: 'source'; title: string | null; url: string | null }
 
 /** One book on a list, as the editor shows it */
 export interface EditorEntry {

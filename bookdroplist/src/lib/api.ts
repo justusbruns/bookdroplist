@@ -128,7 +128,7 @@ export async function ownList(slug: string) {
 /** A new list owned by the signed-in user */
 export async function createList(
   client: SupabaseClient,
-  fields: { userId: string; name: string },
+  fields: { userId: string; name: string; source?: { url: string; title: string | null } | null },
 ): Promise<{ id: string; slug: string }> {
   const slug = newSlug()
   const { data, error } = await client
@@ -137,6 +137,8 @@ export async function createList(
       share_url: slug,
       name: fields.name,
       user_id: fields.userId,
+      source_url: fields.source?.url ?? null,
+      source_title: fields.source?.title ?? null,
     })
     .select('id')
     .single<{ id: string }>()
@@ -207,4 +209,12 @@ export async function ensureHandle(client: SupabaseClient, userId: string, email
     }
   }
   return null
+}
+
+/** A source as sent by the browser: an http(s) address and an optional title, or null */
+export function parseSource(value: unknown): { url: string; title: string | null } | null {
+  if (!value || typeof value !== 'object') return null
+  const { url, title } = value as Record<string, unknown>
+  if (typeof url !== 'string' || !/^https?:\/\/\S+$/i.test(url) || url.length > 2000) return null
+  return { url, title: typeof title === 'string' && title.trim() ? title.trim().slice(0, 200) : null }
 }

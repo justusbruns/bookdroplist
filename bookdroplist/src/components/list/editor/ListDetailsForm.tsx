@@ -6,20 +6,21 @@ import { Check, Loader2 } from 'lucide-react'
 import { Button } from '../../ui/Button'
 import { api, errorText } from '@/lib/client'
 
-/** Name, description and whether the list shows on the profile page */
+/** Name, description, source and whether the list shows on the profile page */
 export default function ListDetailsForm({
   slug,
   initial,
   onError,
 }: {
   slug: string
-  initial: { title: string; description: string | null; isPublic: boolean }
+  initial: { title: string; description: string | null; isPublic: boolean; sourceUrl: string | null }
   onError: (message: string | null) => void
 }) {
   const router = useRouter()
   const [title, setTitle] = useState(initial.title)
   const [description, setDescription] = useState(initial.description ?? '')
   const [isPublic, setIsPublic] = useState(initial.isPublic)
+  const [sourceUrl, setSourceUrl] = useState(initial.sourceUrl ?? '')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
@@ -30,7 +31,13 @@ export default function ListDetailsForm({
     try {
       await api(`/api/lists/${slug}`, {
         method: 'PATCH',
-        body: { title, description: description.trim() || null, isPublic },
+        body: {
+          title,
+          description: description.trim() || null,
+          isPublic,
+          // Only when changed: an unchanged address keeps the page title stored with it
+          ...(sourceUrl.trim() !== (initial.sourceUrl ?? '') && { sourceUrl: sourceUrl.trim() || null }),
+        },
       })
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
@@ -61,6 +68,21 @@ export default function ListDetailsForm({
           rows={2}
           maxLength={1000}
           placeholder="Bijvoorbeeld: de kast in de woonkamer"
+        />
+      </div>
+      <div>
+        <label htmlFor="source" className="mb-1 block text-sm font-medium">
+          Bron <span className="font-normal text-muted-foreground">(optioneel)</span>
+        </label>
+        <input
+          id="source"
+          type="url"
+          inputMode="url"
+          value={sourceUrl}
+          onChange={(e) => setSourceUrl(e.target.value)}
+          className="input"
+          maxLength={2000}
+          placeholder="https://… het artikel of de lijst waar de boeken vandaan komen"
         />
       </div>
       <label className="flex cursor-pointer items-start gap-3 rounded-lg border bg-card p-3">

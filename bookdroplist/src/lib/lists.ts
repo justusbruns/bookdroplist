@@ -28,6 +28,9 @@ export interface ListView {
   latitude: number | null
   longitude: number | null
   locationName: string | null
+  /** The web page the books came from, when the list was made from a link */
+  sourceUrl: string | null
+  sourceTitle: string | null
   createdAt: string
   updatedAt: string | null
   entries: EntryView[]
@@ -48,7 +51,7 @@ export interface ListSummary {
 
 // Columns safe to send to any visitor
 const LIST_COLUMNS =
-  'id, share_url, name, description, user_id, location_kind, public_latitude, public_longitude, location_name, city, is_public, created_at, updated_at'
+  'id, share_url, name, description, user_id, location_kind, public_latitude, public_longitude, location_name, city, is_public, source_url, source_title, created_at, updated_at'
 
 type Db = SupabaseClient
 
@@ -64,6 +67,8 @@ interface ListRow {
   location_name: string | null
   city: string | null
   is_public: boolean | null
+  source_url: string | null
+  source_title: string | null
   created_at: string
   updated_at: string | null
 }
@@ -105,6 +110,8 @@ function mapList(row: ListRow, userId: string | null): Omit<ListView, 'entries'>
     longitude: num(row.public_longitude),
     locationName: row.location_name || row.city,
     isPublic: !!row.is_public,
+    sourceUrl: row.source_url,
+    sourceTitle: row.source_title,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     isOwner: !!userId && row.user_id === userId,

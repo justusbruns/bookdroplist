@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { cache } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { MapPin, Pencil, PartyPopper, Plus } from 'lucide-react'
+import { ExternalLink, MapPin, Pencil, PartyPopper, Plus } from 'lucide-react'
 import { db } from '@/lib/api'
 import { getSession } from '@/lib/session'
 import { describeList, getList } from '@/lib/lists'
@@ -70,6 +70,21 @@ export default async function ListPage({ params, searchParams }: Props) {
             </Link>
           )}
           {list.description && <p className="page-subtitle max-w-2xl">{list.description}</p>}
+          {list.sourceUrl && (
+            <a
+              href={list.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer nofollow ugc"
+              className="mt-2 flex max-w-2xl items-center gap-1.5 text-sm text-muted-foreground hover:text-primary"
+            >
+              <ExternalLink className="size-3.5 shrink-0" />
+              <span className="shrink-0">Bron:</span>
+              <span className="min-w-0 truncate underline decoration-border underline-offset-2">
+                {list.sourceTitle ?? new URL(list.sourceUrl).hostname.replace(/^www\./, '')}
+              </span>
+              {list.sourceTitle && <span className="shrink-0 opacity-70">· {new URL(list.sourceUrl).hostname.replace(/^www\./, '')}</span>}
+            </a>
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
             <span>{bookCount(list.entries.length)}</span>
             {list.locationName && (

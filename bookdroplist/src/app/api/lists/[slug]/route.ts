@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { body as readBody, handle, HttpError, ownList } from '@/lib/api'
+import { body as readBody, handle, HttpError, ownList, parseSource } from '@/lib/api'
 import { placeName, roundPrivate } from '@/lib/geo'
 
 type Ctx = { params: Promise<{ slug: string }> }
 
-// Title, description, public or not, location
+// Title, description, public or not, location, source
 export const PATCH = handle(async (request: NextRequest, { params }: Ctx) => {
   const { slug } = await params
   const { client, listId } = await ownList(slug)
@@ -21,6 +21,15 @@ export const PATCH = handle(async (request: NextRequest, { params }: Ctx) => {
   }
 
   if (typeof body.isPublic === 'boolean') update.is_public = body.isPublic
+
+  // The source can be changed or removed; a new address drops the old page title
+  if (body.sourceUrl === null || body.sourceUrl === '') {
+    Object.assign(update, { source_url: null, source_title: null })
+  } else if (typeof body.sourceUrl === 'string') {
+    const source = parseSource({ url: body.sourceUrl.trim(), title: body.sourceTitle })
+    if (!source) throw new HttpError(400, 'De bron moet een webadres zijn (https://…)')
+    Object.assign(update, { source_url: source.url, source_title: source.title })
+  }
 
   if (body.location === null) {
     Object.assign(update, { public_latitude: null, public_longitude: null, location_name: null, city: null })
