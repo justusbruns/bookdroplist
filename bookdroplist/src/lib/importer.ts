@@ -1,7 +1,7 @@
 import 'server-only'
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
-import { GoogleGenerativeAI, SchemaType, type ResponseSchema } from '@google/generative-ai'
+import { streamArray } from './gemini'
 import { isbn10to13, isIsbn13 } from './isbn'
 import type { Read } from './recognize'
 
@@ -10,7 +10,6 @@ import type { Read } from './recognize'
 // the same as from a photo (reads to match), plus ISBNs found on the page.
 
 const USER_AGENT = 'Mozilla/5.0 (compatible; Leesplank/1.0; +https://bookdroplist.vercel.app)'
-const MODEL = process.env.GEMINI_MODEL || 'gemini-flash-latest'
 const MAX_BYTES = 3 * 1024 * 1024
 const MAX_REDIRECTS = 4
 const MAX_TEXT = 40_000
@@ -342,30 +341,28 @@ For each book give:
 - title: the book's title (no series name, no subtitle unless it is part of how the book is known, no "by")
 - author: the author's name, or "" if the text doesn't say
 - confidence: 0.0-1.0; near 1 for books the text clearly presents as one of its books, around 0.5 for books it discusses but does not clearly list or recommend
-At most 150 books, in the order the text gives them. If the text names no books, return [].`
+At most 150 books, in the order the text gives them. If the text names no books, return [].
+Answer with a JSON array of these objects.`
 
-const SCHEMA: ResponseSchema = {
-  type: SchemaType.ARRAY,
+const SCHEMA = {
+  type: 'array',
   items: {
-    type: SchemaType.OBJECT,
+    type: 'object',
     properties: {
-      title: { type: SchemaType.STRING },
-      author: { type: SchemaType.STRING },
-      confidence: { type: SchemaType.NUMBER },
+      title: { type: 'string' },
+      author: { type: 'string' },
+      confidence: { type: 'number' },
     },
     required: ['title', 'author', 'confidence'],
   },
 }
 
 export async function readText(text: string): Promise<Read[]> {
-  const apiKey = process.env.GEMINI_API_KEY
-  if (!apiKey) throw new Error('GEMINI_API_KEY is not configured')
-  const model = new GoogleGenerativeAI(apiKey).getGenerativeModel({
-    model: MODEL,
-    generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.1 },
+  const items = await streamArray<Partial<Read>>({
+    parts: [{ text: PROMPT }, { text: `---\n${text.slice(0, MAX_TEXT)}` }],
+    schema: SCHEMA,
   })
-  const result = await model.generateContent([PROMPT, `---\n${text.slice(0, MAX_TEXT)}`])
-  return (JSON.parse(result.response.text()) as Read[])
+  return (items as Read[])
     .filter((b) => b && typeof b.title === 'string' && b.title.trim().length > 1)
     .map((b) => ({
       title: b.title.trim().slice(0, 300),

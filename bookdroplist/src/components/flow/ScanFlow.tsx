@@ -139,13 +139,13 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
             if (name) setTitle((t) => t || name)
             if (url) source = { url, title: name }
           } else if (event.type === 'read') {
-            count = event.books.length
+            count += event.books.length
             setItems((prev) =>
               merge(prev, event.books.map((b) => ({ ...b, source, pending: !b.workId, checked: b.confidence >= CONFIDENT }))),
             )
+            // The checklist shows with the first book; the rest stream in below it
             setStep('review')
-            setBusy(null)
-          } else {
+          } else if (event.type === 'match') {
             setItems((prev) => applyMatch(prev, event.book))
           }
         })
@@ -425,7 +425,7 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
 
       {busy && (
         <p className="mt-3 flex items-center gap-2 rounded-md bg-muted px-3 py-3 text-sm">
-          <Loader2 className="size-4 animate-spin text-primary" /> {busy === 'photo' ? 'Nieuwe foto lezen…' : BUSY[busy]}
+          <Loader2 className="size-4 animate-spin text-primary" /> {BUSY[busy]}
         </p>
       )}
 

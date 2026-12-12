@@ -1,5 +1,5 @@
 // Browser-side calls to our own API. Errors carry the server's Dutch message.
-import { shrinkImage } from './shrinkImage'
+import { edgeFor, shrinkImage } from './shrinkImage'
 import type { RecognizeEvent, RecognizedBook, WorkCandidate } from './types'
 
 /** Below this, a book read from a photo starts unticked */
@@ -39,7 +39,8 @@ export async function recognizePhotos(
   onEvent?: (event: RecognizeEvent) => void,
 ): Promise<RecognizedBook[]> {
   const form = new FormData()
-  for (const f of Array.from(files).slice(0, 4)) form.append('image', await shrinkImage(f), 'foto.jpg')
+  const photos = Array.from(files).slice(0, 4)
+  for (const f of photos) form.append('image', await shrinkImage(f, edgeFor(photos.length)), 'foto.jpg')
   return readEvents(await fetch('/api/recognize', { method: 'POST', body: form }), 'Het lezen van de foto lukte niet', onEvent)
 }
 
@@ -84,6 +85,7 @@ async function readEvents(
     for (const line of lines) {
       if (!line.trim()) continue
       const event = JSON.parse(line) as RecognizeEvent
+      if (event.type === 'error') throw new Error(event.message)
       if (event.type === 'read') event.books.forEach((b) => books.set(b.key, b))
       else if (event.type === 'match') books.set(event.book.key, event.book)
       onEvent?.(event)

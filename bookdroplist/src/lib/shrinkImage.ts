@@ -1,10 +1,14 @@
-const MAX_EDGE = 1600
+/**
+ * Downscale in the browser: faster upload, and the original never leaves the
+ * phone. Spines need detail, so one photo goes up at 2560 pixels and more
+ * photos smaller, keeping the upload under the server's 4.5 MB limit.
+ */
+export const edgeFor = (photos: number) => (photos <= 1 ? 2560 : photos === 2 ? 2048 : 1600)
 
-/** Downscale in the browser: faster upload, and the original never leaves the phone */
-export async function shrinkImage(file: File): Promise<Blob> {
+export async function shrinkImage(file: File, maxEdge = 1600): Promise<Blob> {
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
-    const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height))
+    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height))
     const canvas = document.createElement('canvas')
     canvas.width = Math.round(bitmap.width * scale)
     canvas.height = Math.round(bitmap.height * scale)

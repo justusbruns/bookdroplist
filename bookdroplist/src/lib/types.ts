@@ -23,12 +23,14 @@ export interface RecognizedBook extends WorkCandidate {
   confidence: number
 }
 
-/** A line from /api/recognize: all reads first, then one per matched book */
+/** A line from /api/recognize or /api/import: books as they are read, then each again once matched */
 export type RecognizeEvent =
   | { type: 'read'; books: RecognizedBook[] }
   | { type: 'match'; book: RecognizedBook }
   /** From a link or text: a name for the list (the page's title) */
   | { type: 'source'; title: string | null; url: string | null }
+  /** Nothing could be read; the message is for the user */
+  | { type: 'error'; message: string }
 
 /** One book on a list, as the editor shows it */
 export interface EditorEntry {

@@ -12,3 +12,21 @@ export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T, in
   )
   return out
 }
+
+/** Run tasks with at most `limit` at once, in the order they were handed in */
+export function limiter(limit: number) {
+  let running = 0
+  const waiting: (() => void)[] = []
+  return async <T>(fn: () => Promise<T>): Promise<T> => {
+    // A finished task hands its slot straight to the next one waiting
+    if (running >= limit) await new Promise<void>((resolve) => waiting.push(resolve))
+    else running++
+    try {
+      return await fn()
+    } finally {
+      const next = waiting.shift()
+      if (next) next()
+      else running--
+    }
+  }
+}
