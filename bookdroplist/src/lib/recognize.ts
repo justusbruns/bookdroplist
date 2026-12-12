@@ -21,6 +21,7 @@ For each book:
 - title: the book's title as printed. Keep volume numbers ("Band 2", "II", "Erzählungen 1"); count the strokes of a Roman numeral carefully (I, II, III). Leave out the author's name, the series name and series numbers.
   When the spine is cut off by the edge of the image or hidden, and the visible part clearly identifies a real book you know (with its neighbours, author or series as context), give the full title; otherwise give the visible part only.
 - author: the author(s) as printed; for an edited book the editor without "(Hrsg.)", "(ed.)" or "red."; "" when no name is on the book
+- cut_off: true when the book runs off the edge of the image, so part of its text is outside the photo
 - confidence: 0.9-1.0 when title and author are clearly readable; 0.5-0.8 when partly hidden or blurry, or completed from your knowledge; below 0.5 when you are unsure
 
 Rules:
@@ -43,8 +44,9 @@ const SCHEMA = {
       title: { type: 'string' },
       author: { type: 'string' },
       confidence: { type: 'number' },
+      cut_off: { type: 'boolean' },
     },
-    required: ['spine', 'title', 'author', 'confidence'],
+    required: ['spine', 'title', 'author', 'confidence', 'cut_off'],
   },
 }
 
@@ -52,9 +54,12 @@ export interface Read {
   title: string
   author: string
   confidence: number
+  /** Runs off the edge of the photo: another photo of that side reads it whole */
+  cutOff?: boolean
 }
 
 interface RawRead {
+  cut_off?: boolean
   spine?: string
   title?: string
   author?: string
@@ -102,6 +107,7 @@ function clean(raw: RawRead): Read | null {
       .trim()
       .slice(0, 200),
     confidence,
+    cutOff: raw.cut_off === true,
   }
 }
 
@@ -184,7 +190,8 @@ async function readImage(data: Buffer, mimeType: string, onRead: (r: Read) => vo
     media: true,
     onItem: (raw) => {
       const r = clean(raw)
-      if (r) onRead(r)
+      // A tile's edges cut through the photo, not past its edge
+      if (r) onRead(tile ? { ...r, cutOff: false } : r)
     },
   })
 }
@@ -256,6 +263,7 @@ export function unmatched(r: Read, key: string): RecognizedBook {
     readTitle: r.title,
     readAuthor: r.author,
     confidence: r.confidence,
+    cutOff: r.cutOff,
   }
 }
 
@@ -342,5 +350,6 @@ export async function matchRead(r: Read, key: string): Promise<RecognizedBook> {
     readTitle: r.title,
     readAuthor: r.author,
     confidence,
+    cutOff: r.cutOff,
   }
 }
