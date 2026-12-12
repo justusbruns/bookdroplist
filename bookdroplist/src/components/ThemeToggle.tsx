@@ -56,11 +56,12 @@ export default function ThemeToggle({ className }: { className?: string }) {
       aria-label={`${LABEL[choice]}. Wissel naar ${LABEL[next].replace('Thema: ', '')}`}
       title={LABEL[choice]}
       className={cn(
-        'grid size-10 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'inline-flex h-10 items-center gap-2 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         className,
       )}
     >
-      <Icon className="size-5" strokeWidth={1.8} />
+      <Icon className="size-4" strokeWidth={1.8} />
+      {LABEL[choice]}
     </button>
   )
 }

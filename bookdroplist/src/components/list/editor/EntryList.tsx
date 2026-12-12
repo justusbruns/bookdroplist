@@ -39,7 +39,7 @@ export default function EntryList({
                   aria-label={`Status van ${e.title}`}
                   value={e.ownStatus ?? ''}
                   onChange={(ev) => onUpdate(e.id, { status: (ev.target.value || null) as Status | null })}
-                  className="input h-9 min-w-0 flex-1 py-0 text-sm sm:w-auto sm:flex-none"
+                  className="input h-9 min-w-0 flex-1 py-0 sm:w-auto sm:flex-none"
                 >
                   <option value="">{STATUS_LABEL[defaultStatus]} (standaard)</option>
                   {STATUSES.filter((s) => s !== defaultStatus).map((s) => (
@@ -53,7 +53,7 @@ export default function EntryList({
                     inputMode="decimal"
                     placeholder="€"
                     onBlur={(ev) => ev.target.value !== String(e.price ?? '') && onUpdate(e.id, { price: ev.target.value })}
-                    className="input h-9 w-20 shrink-0 py-0 text-sm"
+                    className="input h-9 w-20 shrink-0 py-0"
                   />
                 )}
                   <button

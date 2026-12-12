@@ -2,14 +2,13 @@ import Link from 'next/link'
 import { Library, LogIn, Plus, Search } from 'lucide-react'
 import { LinkButton } from './ui/Button'
 import MobileTabBar from './MobileTabBar'
-import ThemeToggle from './ThemeToggle'
 import Logo from './Logo'
 
 /** Top bar: logo + wordmark; on desktop also the menu. On phones the menu is the floating tab bar. */
 export default function AppHeader({ signedIn }: { signedIn: boolean }) {
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-border bg-card/90 backdrop-blur-md">
+      <header className="relative z-30 border-b border-border bg-card/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 md:h-16 md:px-6">
           <Link
             href="/"
@@ -20,9 +19,7 @@ export default function AppHeader({ signedIn }: { signedIn: boolean }) {
             Leesplank
           </Link>
 
-          <ThemeToggle className="ml-auto md:hidden" />
           <nav className="hidden items-center gap-1 md:flex" aria-label="Menu">
-            <ThemeToggle />
             <LinkButton href="/zoek" variant="ghost">
               <Search /> Zoeken
             </LinkButton>

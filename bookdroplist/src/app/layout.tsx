@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Geist, Crimson_Text } from 'next/font/google'
 import AppHeader from '@/components/AppHeader'
+import AppFooter from '@/components/AppFooter'
 import { getSession } from '@/lib/session'
 import { THEME_SCRIPT } from '@/lib/theme'
 import './globals.css'
@@ -39,6 +40,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body className={`${geistSans.variable} ${crimson.variable} flex min-h-dvh flex-col antialiased`}>
         <AppHeader signedIn={!!session} />
         {children}
+        <AppFooter />
       </body>
     </html>
   )
