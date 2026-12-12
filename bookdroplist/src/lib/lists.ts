@@ -13,6 +13,18 @@ export interface EntryView {
   description: string | null
   publisher: string | null
   position: number
+  /** When and by whom the book was put on this list */
+  addedAt: string
+  addedBy: { name: string; handle: string | null } | null
+  /** The web page it was found on (an article, a list), if any */
+  source: { url: string; title: string | null } | null
+}
+
+/** A web page books on a list came from, with how many */
+export interface ListSource {
+  url: string
+  title: string | null
+  count: number
 }
 
 export interface ListView {
@@ -28,9 +40,8 @@ export interface ListView {
   latitude: number | null
   longitude: number | null
   locationName: string | null
-  /** The web page the books came from, when the list was made from a link */
-  sourceUrl: string | null
-  sourceTitle: string | null
+  /** The web pages books on the list came from, most books first */
+  sources: ListSource[]
   createdAt: string
   updatedAt: string | null
   entries: EntryView[]
@@ -51,7 +62,7 @@ export interface ListSummary {
 
 // Columns safe to send to any visitor
 const LIST_COLUMNS =
-  'id, share_url, name, description, user_id, location_kind, public_latitude, public_longitude, location_name, city, is_public, source_url, source_title, created_at, updated_at'
+  'id, share_url, name, description, user_id, location_kind, public_latitude, public_longitude, location_name, city, is_public, created_at, updated_at'
 
 type Db = SupabaseClient
 
@@ -67,8 +78,6 @@ interface ListRow {
   location_name: string | null
   city: string | null
   is_public: boolean | null
-  source_url: string | null
-  source_title: string | null
   created_at: string
   updated_at: string | null
 }
@@ -76,6 +85,10 @@ interface ListRow {
 interface EntryRow {
   id: string
   position: number
+  created_at: string
+  added_by: string | null
+  source_url: string | null
+  source_title: string | null
   book: {
     id: string
     title: string
@@ -98,7 +111,7 @@ function cleanAuthor(author: string | null | undefined): string {
   return author.replace(/^Published by /, '')
 }
 
-function mapList(row: ListRow, userId: string | null): Omit<ListView, 'entries'> {
+function mapList(row: ListRow, userId: string | null): Omit<ListView, 'entries' | 'sources'> {
   return {
     id: row.id,
     slug: row.share_url,
@@ -110,8 +123,6 @@ function mapList(row: ListRow, userId: string | null): Omit<ListView, 'entries'>
     longitude: num(row.public_longitude),
     locationName: row.location_name || row.city,
     isPublic: !!row.is_public,
-    sourceUrl: row.source_url,
-    sourceTitle: row.source_title,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     isOwner: !!userId && row.user_id === userId,
@@ -119,9 +130,11 @@ function mapList(row: ListRow, userId: string | null): Omit<ListView, 'entries'>
 }
 
 const ENTRY_COLUMNS =
-  'id, position, book:books(id, title, author, cover_url, publication_year, description, publisher)'
+  'id, position, created_at, added_by, source_url, source_title, book:books(id, title, author, cover_url, publication_year, description, publisher)'
 
-function mapEntries(rows: EntryRow[]): EntryView[] {
+type Person = { name: string; handle: string | null }
+
+function mapEntries(rows: EntryRow[], people: Map<string, Person>): EntryView[] {
   return rows
     .sort((a, b) => a.position - b.position)
     .flatMap(({ book, ...e }) => {
@@ -136,6 +149,9 @@ function mapEntries(rows: EntryRow[]): EntryView[] {
         description: book.description,
         publisher: book.publisher,
         position: e.position,
+        addedAt: e.created_at,
+        addedBy: (e.added_by && people.get(e.added_by)) || null,
+        source: e.source_url ? { url: e.source_url, title: e.source_title } : null,
       }]
     })
 }
@@ -169,7 +185,38 @@ export async function getList(
   ])
   if (!row) return null
   const list = mapList(row, uid)
-  return { ...list, entries: mapEntries(row.list_books ?? []) }
+  const people = await contributors(db, row.id, uid)
+  const entries = mapEntries(row.list_books ?? [], people)
+  return { ...list, entries, sources: sourcesOf(entries) }
+}
+
+/**
+ * Names of who put the books on a list, by user id. The database gives them
+ * for a public list or to its owner; anyone else gets none.
+ */
+async function contributors(db: Db, listId: string, userId: string | null): Promise<Map<string, Person>> {
+  const { data, error } = await db.rpc('list_contributors', { p_list_id: listId })
+  if (error) console.error('list_contributors failed', error)
+  const rows = (data ?? []) as { id: string; handle: string | null; display_name: string | null }[]
+  return new Map(
+    rows.map((u) => [
+      u.id,
+      { name: u.id === userId ? 'jou' : u.display_name || u.handle || 'iemand', handle: u.handle },
+    ]),
+  )
+}
+
+function sourcesOf(entries: EntryView[]): ListSource[] {
+  const byUrl = new Map<string, ListSource>()
+  for (const { source } of entries) {
+    if (!source) continue
+    const known = byUrl.get(source.url)
+    if (known) {
+      known.count++
+      known.title ??= source.title
+    } else byUrl.set(source.url, { ...source, count: 1 })
+  }
+  return [...byUrl.values()].sort((a, b) => b.count - a.count)
 }
 
 export async function getMyLists(db: Db, userId: string, { publicOnly = false } = {}): Promise<ListSummary[]> {

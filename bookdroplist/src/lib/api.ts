@@ -54,7 +54,11 @@ interface IncomingBook {
   year: number | null
   /** ISBN-13 from a scanned barcode, stored on the list entry */
   isbn: string | null
+  /** The web page this book was found on (an article, a list), if any */
+  source: Source | null
 }
+
+type Source = { url: string; title: string | null }
 
 export function parseBooks(value: unknown): IncomingBook[] {
   if (!Array.isArray(value)) throw new HttpError(400, 'Geen boeken ontvangen')
@@ -67,6 +71,7 @@ export function parseBooks(value: unknown): IncomingBook[] {
       coverUrl: typeof b.coverUrl === 'string' && /^https:\/\//.test(b.coverUrl) ? b.coverUrl.slice(0, 500) : null,
       year: typeof b.year === 'number' && Number.isInteger(b.year) ? b.year : null,
       isbn: typeof b.isbn === 'string' && /^97[89]\d{10}$/.test(b.isbn) ? b.isbn : null,
+      source: parseSource(b.source),
     }))
     .filter((b) => b.title.length > 0)
   if (books.length > 200) throw new HttpError(400, 'Te veel boeken in één keer')
@@ -76,6 +81,7 @@ export function parseBooks(value: unknown): IncomingBook[] {
 interface SavedBook {
   bookId: string
   isbn: string | null
+  source: Source | null
 }
 
 /**
@@ -103,8 +109,11 @@ export async function upsertWorks(client: SupabaseClient, books: IncomingBook[])
   ids.forEach((id, i) => {
     if (!id) return
     const prev = saved.get(id)
-    if (!prev) saved.set(id, { bookId: id, isbn: books[i].isbn })
-    else prev.isbn ??= books[i].isbn
+    if (!prev) saved.set(id, { bookId: id, isbn: books[i].isbn, source: books[i].source })
+    else {
+      prev.isbn ??= books[i].isbn
+      prev.source ??= books[i].source
+    }
   })
   const found = [...saved.values()]
   // Link to Wikidata in the background, after the response is sent
@@ -128,7 +137,7 @@ export async function ownList(slug: string) {
 /** A new list owned by the signed-in user */
 export async function createList(
   client: SupabaseClient,
-  fields: { userId: string; name: string; source?: { url: string; title: string | null } | null },
+  fields: { userId: string; name: string },
 ): Promise<{ id: string; slug: string }> {
   const slug = newSlug()
   const { data, error } = await client
@@ -137,8 +146,6 @@ export async function createList(
       share_url: slug,
       name: fields.name,
       user_id: fields.userId,
-      source_url: fields.source?.url ?? null,
-      source_title: fields.source?.title ?? null,
     })
     .select('id')
     .single<{ id: string }>()
@@ -167,7 +174,15 @@ export async function addEntries(
 
   if (toAdd.length) {
     const { error } = await client.from('list_books').insert(
-      toAdd.map((b) => ({ list_id: listId, book_id: b.bookId, isbn: b.isbn, position: position++, added_by: userId })),
+      toAdd.map((b) => ({
+        list_id: listId,
+        book_id: b.bookId,
+        isbn: b.isbn,
+        position: position++,
+        added_by: userId,
+        source_url: b.source?.url ?? null,
+        source_title: b.source?.title ?? null,
+      })),
     )
     if (error) {
       console.error('Add entries failed', error)
@@ -212,7 +227,7 @@ export async function ensureHandle(client: SupabaseClient, userId: string, email
 }
 
 /** A source as sent by the browser: an http(s) address and an optional title, or null */
-export function parseSource(value: unknown): { url: string; title: string | null } | null {
+export function parseSource(value: unknown): Source | null {
   if (!value || typeof value !== 'object') return null
   const { url, title } = value as Record<string, unknown>
   if (typeof url !== 'string' || !/^https?:\/\/\S+$/i.test(url) || url.length > 2000) return null

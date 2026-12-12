@@ -16,6 +16,8 @@ export interface ChecklistItem extends WorkCandidate {
   pending?: boolean
   /** Ticked or unticked by hand: a late match leaves it alone */
   touched?: boolean
+  /** The web page it was found on, saved with the book */
+  source?: { url: string; title: string | null }
 }
 
 /**
