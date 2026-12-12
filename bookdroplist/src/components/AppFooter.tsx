@@ -44,9 +44,9 @@ const m = messages(
 
 const EMAIL = 'contact@convinceagency.com'
 
-function Column({ title, children }: { title: string; children: React.ReactNode }) {
+function Column({ title, className, children }: { title: string; className?: string; children: React.ReactNode }) {
   return (
-    <div>
+    <div className={className}>
       <h2 className="text-sm font-semibold text-foreground">{title}</h2>
       <ul className="mt-3 space-y-2 text-sm text-muted-foreground">{children}</ul>
     </div>
@@ -68,8 +68,8 @@ export default async function AppFooter({ signedIn }: { signedIn: boolean }) {
   return (
     <footer className="mt-auto border-t border-border bg-muted/40">
       <div className="mx-auto max-w-6xl px-4 pt-10 pb-6 md:px-6 md:pt-12">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1.3fr]">
-          <div className="max-w-sm">
+        <div className="grid grid-cols-2 gap-8 lg:grid-cols-[2fr_1fr_1fr_1.3fr]">
+          <div className="col-span-2 max-w-sm lg:col-span-1">
             <Link
               href="/"
               className="inline-flex items-center gap-2 rounded-md text-xl font-bold tracking-tight text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -89,7 +89,7 @@ export default async function AppFooter({ signedIn }: { signedIn: boolean }) {
             <FooterLink href="/privacy">{t.privacy}</FooterLink>
             <FooterLink href="/voorwaarden">{t.terms}</FooterLink>
           </Column>
-          <Column title={t.contact}>
+          <Column title={t.contact} className="col-span-2 sm:col-span-1">
             <li>
               <a
                 href={`mailto:${EMAIL}`}
@@ -114,9 +114,9 @@ export default async function AppFooter({ signedIn }: { signedIn: boolean }) {
           <p className="text-xs text-muted-foreground">
             © {new Date().getFullYear()} Leesplank · {t.brand}
           </p>
-          <div className="flex items-center gap-1" role="group" aria-label={t.settings}>
+          <div className="flex flex-wrap items-center justify-center gap-1" role="group" aria-label={t.settings}>
             <LanguageSelect />
-            <ThemeToggle />
+            <ThemeToggle className="whitespace-nowrap" />
           </div>
         </div>
       </div>

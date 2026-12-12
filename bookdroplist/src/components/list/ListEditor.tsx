@@ -10,6 +10,23 @@ import LocationSection from './editor/LocationSection'
 import EntryList from './editor/EntryList'
 import { api, errorText } from '@/lib/client'
 import type { EditorEntry, LocationKind } from '@/lib/types'
+import { messages } from '@/lib/i18n'
+import { useT } from '../i18n/LocaleProvider'
+
+const m = messages(
+  {
+    error: 'Er ging iets mis',
+    confirmDelete: 'Deze lijst definitief verwijderen?',
+    deleteList: 'Lijst verwijderen',
+    done: 'Klaar',
+  },
+  {
+    error: 'Something went wrong',
+    confirmDelete: 'Delete this list for good?',
+    deleteList: 'Delete list',
+    done: 'Done',
+  },
+)
 
 export interface EditorList {
   slug: string
@@ -32,6 +49,7 @@ export default function ListEditor({ list, entries: initial, children }: {
   const [entries, setEntries] = useState(initial)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const t = useT(m)
 
   async function removeEntry(id: string) {
     setError(null)
@@ -39,18 +57,18 @@ export default function ListEditor({ list, entries: initial, children }: {
       await api(`/api/entries/${id}`, { method: 'DELETE' })
       setEntries((prev) => prev.filter((e) => e.id !== id))
     } catch (err) {
-      setError(errorText(err))
+      setError(errorText(err, t.error))
     }
   }
 
   async function deleteList() {
-    if (!confirm('Deze lijst definitief verwijderen?')) return
+    if (!confirm(t.confirmDelete)) return
     try {
       await api(`/api/lists/${list.slug}`, { method: 'DELETE' })
       router.push('/')
       router.refresh()
     } catch (err) {
-      setError(errorText(err))
+      setError(errorText(err, t.error))
     }
   }
 
@@ -72,9 +90,9 @@ export default function ListEditor({ list, entries: initial, children }: {
 
       <div className="flex flex-col-reverse gap-3 border-t pt-6 sm:flex-row sm:justify-between">
         <Button variant="ghost" onClick={deleteList} className="text-destructive hover:bg-destructive/10 hover:text-destructive">
-          <Trash2 /> Lijst verwijderen
+          <Trash2 /> {t.deleteList}
         </Button>
-        <LinkButton href={`/l/${list.slug}`}>Klaar</LinkButton>
+        <LinkButton href={`/l/${list.slug}`}>{t.done}</LinkButton>
       </div>
     </div>
   )

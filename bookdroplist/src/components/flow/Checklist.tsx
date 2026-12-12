@@ -5,6 +5,25 @@ import BookCover from '../BookCover'
 import { CONFIDENT } from '@/lib/client'
 import { cn } from '@/lib/cn'
 import type { WorkCandidate } from '@/lib/types'
+import { messages } from '@/lib/i18n'
+import { useT } from '../i18n/LocaleProvider'
+
+const m = messages(
+  {
+    authorUnknown: 'Schrijver onbekend',
+    unsure: 'niet zeker',
+    read: 'Gelezen: ',
+    otherBookFor: (title: string) => `Ander boek kiezen voor ${title}`,
+    otherBook: 'Ander boek kiezen',
+  },
+  {
+    authorUnknown: 'Author unknown',
+    unsure: 'not sure',
+    read: 'Read as: ',
+    otherBookFor: (title: string) => `Choose a different book for ${title}`,
+    otherBook: 'Choose a different book',
+  },
+)
 
 export interface ChecklistItem extends WorkCandidate {
   key: string
@@ -35,6 +54,7 @@ export default function Checklist({
   onToggle: (key: string) => void
   onEdit: (key: string) => void
 }) {
+  const t = useT(m)
   return (
     <ul className="mt-6 divide-y rounded-lg border bg-card">
       {items.map((item) => (
@@ -54,18 +74,18 @@ export default function Checklist({
             <span className="min-w-0 flex-1">
               <span className="line-clamp-2 font-medium leading-snug">{item.title}</span>
               <span className="line-clamp-1 text-sm text-muted-foreground">
-                {item.author || (item.pending ? '' : 'Schrijver onbekend')}
-                {!item.pending && item.confidence < CONFIDENT && <span className="ml-2 text-xs text-warning">niet zeker</span>}
+                {item.author || (item.pending ? '' : t.authorUnknown)}
+                {!item.pending && item.confidence < CONFIDENT && <span className="ml-2 text-xs text-warning">{t.unsure}</span>}
               </span>
               {item.readTitle && !item.pending && item.readTitle.toLowerCase() !== item.title.toLowerCase() && (
-                <span className="line-clamp-1 text-xs text-muted-foreground">Gelezen: {item.readTitle}</span>
+                <span className="line-clamp-1 text-xs text-muted-foreground">{t.read}{item.readTitle}</span>
               )}
             </span>
           </label>
           <button
             type="button"
-            aria-label={`Ander boek kiezen voor ${item.title}`}
-            title="Ander boek kiezen"
+            aria-label={t.otherBookFor(item.title)}
+            title={t.otherBook}
             onClick={() => onEdit(item.key)}
             className="grid size-12 shrink-0 place-items-center text-muted-foreground hover:text-foreground active:bg-muted"
           >

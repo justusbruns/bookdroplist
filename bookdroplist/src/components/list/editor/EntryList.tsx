@@ -4,12 +4,21 @@ import { Trash2 } from 'lucide-react'
 import BookCover from '../../BookCover'
 import { bookCount } from '@/lib/text'
 import type { EditorEntry } from '@/lib/types'
+import { messages } from '@/lib/i18n'
+import { useLocale } from '../../i18n/LocaleProvider'
+
+const m = messages(
+  { remove: (title: string) => `Verwijder ${title}` },
+  { remove: (title: string) => `Remove ${title}` },
+)
 
 /** The books on the list, each with a remove button */
 export default function EntryList({ entries, onRemove }: { entries: EditorEntry[]; onRemove: (id: string) => void }) {
+  const locale = useLocale()
+  const t = m[locale]
   return (
     <section>
-      <h2 className="section-title">{bookCount(entries.length)}</h2>
+      <h2 className="section-title">{bookCount(entries.length, locale)}</h2>
       <ul className="mt-3 divide-y rounded-lg border bg-card">
         {entries.map((e) => (
           <li key={e.id} className="flex items-center gap-3 px-3 py-2.5">
@@ -20,7 +29,7 @@ export default function EntryList({ entries, onRemove }: { entries: EditorEntry[
             </div>
             <button
               type="button"
-              aria-label={`Verwijder ${e.title}`}
+              aria-label={t.remove(e.title)}
               onClick={() => onRemove(e.id)}
               className="shrink-0 rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive"
             >

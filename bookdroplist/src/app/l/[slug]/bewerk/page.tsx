@@ -6,8 +6,18 @@ import { getSession } from '@/lib/session'
 import { getList, toEditorEntry } from '@/lib/lists'
 import ListEditor from '@/components/list/ListEditor'
 import TeamSection from '@/components/list/editor/TeamSection'
+import type { Metadata } from 'next'
+import { messages } from '@/lib/i18n'
+import { getT } from '@/lib/locale'
 
-export const metadata = { title: 'Lijst bewerken' }
+const m = messages(
+  { metaTitle: 'Lijst bewerken', back: 'Terug naar de lijst', title: 'Bewerken' },
+  { metaTitle: 'Edit list', back: 'Back to the list', title: 'Edit' },
+)
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT(m)).metaTitle }
+}
 
 export default async function EditPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
@@ -17,15 +27,16 @@ export default async function EditPage({ params }: { params: Promise<{ slug: str
   const list = await getList(client, slug, session.userId)
   if (!list) notFound()
   if (!list.isOwner) redirect(`/l/${slug}`)
+  const t = await getT(m)
   const { data: invite } = await client.from('list_invites').select('token').eq('list_id', list.id).maybeSingle<{ token: string }>()
 
   return (
     <main className="page-main">
       <div className="page-narrow">
         <Link href={`/l/${slug}`} className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-4" /> Terug naar de lijst
+          <ArrowLeft className="size-4" /> {t.back}
         </Link>
-        <h1 className="page-title">Bewerken</h1>
+        <h1 className="page-title">{t.title}</h1>
         <p className="page-subtitle">{list.title}</p>
         <div className="mt-8">
           <ListEditor
