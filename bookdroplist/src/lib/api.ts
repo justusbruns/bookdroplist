@@ -6,6 +6,7 @@ import { getSession, type SessionData } from './session'
 import { enrichWorks } from './enrich'
 import { newSlug } from './lists'
 import { checkHandle, suggestHandle } from './handle'
+import { DESCRIPTION_MAX } from './types'
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -165,7 +166,7 @@ export async function listAccess(slug: string) {
 /** A new list owned by the signed-in user */
 export async function createList(
   client: SupabaseClient,
-  fields: { userId: string; name: string },
+  fields: { userId: string; name: string; description?: string | null },
 ): Promise<{ id: string; slug: string }> {
   const slug = newSlug()
   const { data, error } = await client
@@ -173,6 +174,7 @@ export async function createList(
     .insert({
       share_url: slug,
       name: fields.name,
+      description: fields.description ?? null,
       user_id: fields.userId,
     })
     .select('id')
@@ -247,6 +249,12 @@ export async function ensureHandle(client: SupabaseClient, userId: string, email
     }
   }
   return null
+}
+
+/** A list's short description: one line, at most 140 characters, or null */
+export function cleanDescription(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  return value.replace(/\s+/g, ' ').trim().slice(0, DESCRIPTION_MAX) || null
 }
 
 /** A source as sent by the browser: an http(s) address and an optional title, or null */

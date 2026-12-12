@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { body as readBody, handle, HttpError, ownList } from '@/lib/api'
+import { body as readBody, cleanDescription, handle, HttpError, ownList } from '@/lib/api'
 import { placeName, roundPrivate } from '@/lib/geo'
 
 type Ctx = { params: Promise<{ slug: string }> }
@@ -17,7 +17,7 @@ export const PATCH = handle(async (request: NextRequest, { params }: Ctx) => {
     update.name = t
   }
   if (typeof body.description === 'string' || body.description === null) {
-    update.description = body.description ? String(body.description).trim().slice(0, 1000) : null
+    update.description = cleanDescription(body.description)
   }
 
   if (typeof body.isPublic === 'boolean') update.is_public = body.isPublic

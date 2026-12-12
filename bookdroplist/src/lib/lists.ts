@@ -75,6 +75,11 @@ export interface ListSummary {
   covers: { title: string; coverUrl: string | null }[]
   /** Kept together with its owner: I am a member */
   shared: boolean
+  description: string | null
+  /** Anyone signed in may add books ("tips welkom") */
+  open: boolean
+  /** Who made it: on Ontdekken */
+  owner?: { name: string; handle: string | null }
 }
 
 // Columns safe to send to any visitor
@@ -253,44 +258,75 @@ function sourcesOf(entries: EntryView[]): ListSource[] {
   return [...byUrl.values()].sort((a, b) => b.count - a.count)
 }
 
+const SUMMARY_COLUMNS = `${LIST_COLUMNS}, list_books(count), covers:list_books(position, book:books(title, cover_url))`
+
+type SummaryRow = ListRow & {
+  list_books: { count: number }[]
+  covers: { position: number; book: { title: string; cover_url: string | null } | null }[] | null
+}
+
+function toSummary(r: SummaryRow, userId: string | null): ListSummary {
+  const { id, slug, title, description, locationKind, locationName, isPublic, updatedAt, open } = mapList(r, userId)
+  return {
+    id,
+    slug,
+    title,
+    description,
+    locationKind,
+    locationName,
+    isPublic,
+    updatedAt,
+    open,
+    bookCount: r.list_books?.[0]?.count ?? 0,
+    covers: (r.covers ?? []).flatMap((c) => (c.book ? [{ title: c.book.title, coverUrl: c.book.cover_url }] : [])),
+    shared: !!userId && r.user_id !== userId,
+  }
+}
+
 export async function getMyLists(db: Db, userId: string, { publicOnly = false } = {}): Promise<ListSummary[]> {
-  // Lists, book counts and up to four covers each, in one round trip
   // Lists I keep with others count as mine, except on my public page
   const { data: memberOf } = publicOnly
     ? { data: [] }
     : await db.from('list_members').select('list_id').eq('user_id', userId).returns<{ list_id: string }[]>()
   const shared = (memberOf ?? []).map((m) => m.list_id).filter((id) => /^[0-9a-f-]{36}$/.test(id))
-  let query = db
-    .from('lists')
-    .select(`${LIST_COLUMNS}, list_books(count), covers:list_books(position, book:books(title, cover_url))`)
+  // Lists, book counts and up to four covers each, in one round trip
+  let query = db.from('lists').select(SUMMARY_COLUMNS)
   query = shared.length ? query.or(`user_id.eq.${userId},id.in.(${shared.join(',')})`) : query.eq('user_id', userId)
   if (publicOnly) query = query.eq('is_public', true)
   const { data: rows } = await query
     .order('updated_at', { ascending: false, nullsFirst: false })
     .order('position', { referencedTable: 'covers' })
     .limit(4, { referencedTable: 'covers' })
-    .returns<
-      (ListRow & {
-        list_books: { count: number }[]
-        covers: { position: number; book: { title: string; cover_url: string | null } | null }[] | null
-      })[]
-    >()
+    .returns<SummaryRow[]>()
+  return (rows ?? []).map((r) => toSummary(r, userId))
+}
 
-  return (rows ?? []).map((r) => {
-    const { id, slug, title, locationKind, locationName, isPublic, updatedAt } = mapList(r, userId)
-    return {
-      id,
-      slug,
-      title,
-      locationKind,
-      locationName,
-      isPublic,
-      updatedAt,
-      bookCount: r.list_books?.[0]?.count ?? 0,
-      covers: (r.covers ?? []).flatMap((c) => (c.book ? [{ title: c.book.title, coverUrl: c.book.cover_url }] : [])),
-      shared: r.user_id !== userId,
-    }
-  })
+/**
+ * Ontdekken: public lists with books, recently changed first, with who made
+ * them. Lists asking for tips come first.
+ */
+export async function getPublicLists(db: Db, userId: string | null, limit = 60): Promise<ListSummary[]> {
+  const { data: rows, error } = await db
+    .from('lists')
+    .select(SUMMARY_COLUMNS)
+    .eq('is_public', true)
+    .order('updated_at', { ascending: false, nullsFirst: false })
+    .order('position', { referencedTable: 'covers' })
+    .limit(4, { referencedTable: 'covers' })
+    .limit(limit)
+    .returns<SummaryRow[]>()
+  if (error) console.error('Public lists failed', error)
+  const lists = (rows ?? []).map((r) => toSummary(r, userId)).filter((l) => l.bookCount > 0)
+  if (!lists.length) return []
+
+  const { data: owners } = await db.rpc('public_list_owners', { p_list_ids: lists.map((l) => l.id) })
+  const byList = new Map(
+    ((owners ?? []) as { list_id: string; handle: string | null; display_name: string | null }[]).map((o) => [
+      o.list_id,
+      { name: o.display_name || o.handle || 'Iemand', handle: o.handle },
+    ]),
+  )
+  return lists.map((l) => ({ ...l, owner: byList.get(l.id) }))
 }
 
 export function newSlug(): string {
