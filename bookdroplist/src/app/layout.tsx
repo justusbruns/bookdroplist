@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Geist, Crimson_Text } from 'next/font/google'
 import AppHeader from '@/components/AppHeader'
 import { getSession } from '@/lib/session'
+import { THEME_SCRIPT } from '@/lib/theme'
 import './globals.css'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
@@ -20,7 +21,10 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#155dfb',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#020817' },
+  ],
   width: 'device-width',
   initialScale: 1,
 }
@@ -28,7 +32,10 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const session = await getSession()
   return (
-    <html lang="nl">
+    <html lang="nl" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className={`${geistSans.variable} ${crimson.variable} flex min-h-dvh flex-col antialiased`}>
         <AppHeader signedIn={!!session} />
         {children}

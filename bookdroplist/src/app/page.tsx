@@ -1,4 +1,4 @@
-import Image from 'next/image'
+import Logo from '@/components/Logo'
 import { Camera, ListChecks, Share2 } from 'lucide-react'
 import { getSession } from '@/lib/session'
 import ScanFlow from '@/components/flow/ScanFlow'
@@ -25,7 +25,7 @@ export default async function Home() {
   return (
     <main className="page-main">
       <section className="mx-auto max-w-2xl pt-4 text-center sm:pt-10">
-        <Image src="/logo.svg" alt="" width={56} height={56} className="mx-auto mb-6" priority />
+        <Logo size={56} priority className="mx-auto mb-6 h-auto w-14" />
         <h1 className="font-serif text-4xl font-semibold tracking-tight sm:text-5xl">
           Van boekenplank naar deelbare lijst
         </h1>

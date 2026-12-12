@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import { MapPin, Pencil, Users, PartyPopper } from 'lucide-react'
 import { createSupabaseServerClient } from '@/lib/supabase'
@@ -13,12 +14,14 @@ import { LinkButton } from '@/components/ui/Button'
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ nieuw?: string }> }
 
-async function load(slug: string) {
+// cache(): generateMetadata and the page share one database round
+const load = cache(async function load(slug: string) {
   const db = await createSupabaseServerClient()
   if (!db) return { list: null, session: null }
-  const session = await getSession()
-  return { list: await getList(db, slug, session?.userId ?? null), session }
-}
+  const sessionPromise = getSession()
+  const list = await getList(db, slug, sessionPromise.then((s) => s?.userId ?? null))
+  return { list, session: await sessionPromise }
+})
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params

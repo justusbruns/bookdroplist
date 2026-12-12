@@ -116,7 +116,7 @@ function BookSheet({ entry, isOwner, signedIn, loginPath, onClose }: {
     entry.status === 'lend' ? 'Mag ik dit boek lenen?' : entry.status === 'sell' ? 'Ik wil dit boek graag kopen.' : 'Ik kom dit boek graag ophalen.'
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/30 backdrop-blur-[2px] sm:items-center" onClick={onClose} role="dialog" aria-modal aria-label={entry.title}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center" onClick={onClose} role="dialog" aria-modal aria-label={entry.title}>
       <div className="max-h-[90vh] w-full max-w-lg overflow-auto rounded-t-2xl bg-card p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex gap-4">
           <BookCover title={entry.title} author={entry.author} coverUrl={entry.coverUrl} className="w-28 shrink-0" />
