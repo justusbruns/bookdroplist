@@ -5,16 +5,18 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Camera, User, Library, LogIn } from 'lucide-react'
 import { cn } from '@/lib/cn'
-import PhotoButton from './flow/PhotoButton'
 
 /**
- * Mobile menu: a floating pill within thumb reach. Profile · new photo (filled;
- * opens the camera at once) · my lists, or for visitors new photo · sign in.
+ * Mobile menu: a floating pill within thumb reach. Profile · camera (filled;
+ * opens the camera at once, on a list page aimed at that list) · my lists,
+ * or for visitors camera · sign in.
  * Icons only; labels as aria-label.
  */
 export default function MobileTabBar({ email }: { email: string | null }) {
   const signedIn = !!email
   const pathname = usePathname()
+  const onList = pathname.match(/^\/l\/([^/]+)/)?.[1]
+  const cameraHref = `/nieuw?camera=1${onList ? `&naar=${onList}` : ''}`
 
   useEffect(() => {
     document.body.classList.add('has-tab-bar')
@@ -41,15 +43,9 @@ export default function MobileTabBar({ email }: { email: string | null }) {
           <User className="h-6 w-6" strokeWidth={1.6} />
         </Link>
       )}
-      {signedIn ? (
-        <PhotoButton label="Foto maken" className={camera}>
-          <Camera className="h-6 w-6" strokeWidth={2} />
-        </PhotoButton>
-      ) : (
-        <Link href="/nieuw" className={camera} aria-label="Foto maken" title="Foto maken">
-          <Camera className="h-6 w-6" strokeWidth={2} />
-        </Link>
-      )}
+      <Link href={cameraHref} className={camera} aria-label="Camera" title="Camera">
+        <Camera className="h-6 w-6" strokeWidth={2} />
+      </Link>
       {signedIn ? (
         <Link href="/" className={item(pathname === '/')} aria-label="Mijn lijsten" title="Mijn lijsten">
           <Library className="h-6 w-6" strokeWidth={1.6} />

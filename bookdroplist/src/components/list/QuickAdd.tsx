@@ -3,7 +3,7 @@
 import { useCallback, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, Loader2, Plus, ScanBarcode } from 'lucide-react'
-import BarcodeScanner, { type ScanResult } from '../flow/BarcodeScanner'
+import CameraScanner, { type ScanResult } from '../flow/CameraScanner'
 import BookSearch from '../BookSearch'
 import { Button } from '../ui/Button'
 import Alert from '../ui/Alert'
@@ -85,7 +85,7 @@ function QuickAddSheet({ slug, onClose }: { slug: string; onClose: () => void })
         </ul>
       )}
       <Button className="mt-5 w-full" onClick={close}>Klaar</Button>
-      {scanning && <BarcodeScanner onCode={onCode} onClose={() => setScanning(false)} />}
+      {scanning && <CameraScanner onCode={onCode} onClose={() => setScanning(false)} />}
     </Sheet>
   )
 }

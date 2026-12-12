@@ -1,14 +1,23 @@
 import { redirect } from 'next/navigation'
+import { db } from '@/lib/api'
 import { getSession } from '@/lib/session'
-import ScanFlow from '@/components/flow/ScanFlow'
+import ScanFlow, { type TargetList } from '@/components/flow/ScanFlow'
 
-export const metadata = { title: 'Nieuwe lijst' }
+export const metadata = { title: 'Boeken toevoegen' }
 
 export default async function NewListPage() {
-  if (!(await getSession())) redirect('/inloggen?next=/nieuw')
+  const session = await getSession()
+  if (!session) redirect('/inloggen?next=/nieuw')
+  // My lists, newest first: the books can also go onto one of these
+  const { data } = await (await db())
+    .from('lists')
+    .select('slug, title')
+    .eq('user_id', session.userId)
+    .order('updated_at', { ascending: false, nullsFirst: false })
+    .returns<TargetList[]>()
   return (
     <main className="page-main">
-      <ScanFlow />
+      <ScanFlow lists={data ?? []} />
     </main>
   )
 }
