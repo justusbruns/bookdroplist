@@ -120,7 +120,7 @@ export async function streamArray<T>({
   onItem,
   thinking = 'low',
   media = false,
-  model: only,
+  model: chosen,
 }: {
   parts: Part[]
   schema: unknown
@@ -133,6 +133,8 @@ export async function streamArray<T>({
 }): Promise<T[]> {
   const all: T[] = []
   let started = false
+  let busyRetried = false
+  let only = chosen
   const run = async (step: number) => {
     const stream = await gemini().models.generateContentStream({
       model: only ?? model,
@@ -161,9 +163,19 @@ export async function streamArray<T>({
       break
     } catch (error) {
       // Nothing handed over yet and the model is unknown: the fallback model
-      if (!started && !only && model !== FALLBACK && /\b404\b|NOT_FOUND/.test(String((error as Error)?.message ?? error))) {
+      const text = String((error as Error)?.message ?? error)
+      if (!started && !only && model !== FALLBACK && /\b404\b|NOT_FOUND/.test(text)) {
         console.warn(`Gemini ${model} not found, using ${FALLBACK}`)
         model = FALLBACK
+        step--
+        continue
+      }
+      // Busy or over quota: this one request goes to the fallback model, so a
+      // rate limit on one model does not fail the photo
+      if (!started && !only && !busyRetried && /\b(429|500|503)\b|RESOURCE_EXHAUSTED|UNAVAILABLE|overloaded/i.test(text)) {
+        console.warn(`Gemini ${model} busy, this request on ${FALLBACK}:`, text.slice(0, 200))
+        busyRetried = true
+        only = FALLBACK
         step--
         continue
       }
