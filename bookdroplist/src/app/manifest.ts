@@ -1,17 +1,25 @@
 import type { MetadataRoute } from 'next'
+import { messages } from '@/lib/i18n'
+import { getLocale } from '@/lib/locale'
+
+const m = messages(
+  { description: 'Van boekenplank naar deelbare lijst' },
+  { description: 'From bookshelf to shareable list' },
+)
 
 // Installable on a phone's home screen. On Android the installed app also
 // shows up when sharing a link from the browser: /nieuw reads it at once.
-export default function manifest(): MetadataRoute.Manifest {
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const locale = await getLocale()
   return {
     name: 'Leesplank',
     short_name: 'Leesplank',
-    description: 'Van boekenplank naar deelbare lijst',
+    description: m[locale].description,
     start_url: '/',
     display: 'standalone',
     background_color: '#ffffff',
     theme_color: '#155dfb',
-    lang: 'nl',
+    lang: locale,
     icons: [
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
       { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },

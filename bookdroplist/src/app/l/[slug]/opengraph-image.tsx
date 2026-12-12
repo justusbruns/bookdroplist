@@ -1,16 +1,24 @@
 import { ImageResponse } from 'next/og'
 import { db } from '@/lib/api'
 import { describeList, getList } from '@/lib/lists'
+import { messages } from '@/lib/i18n'
+import { getLocale } from '@/lib/locale'
 
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 export const alt = 'Boekenlijst op Leesplank'
 
+const m = messages(
+  { bookList: 'Boekenlijst' },
+  { bookList: 'Book list' },
+)
+
 const PALETTE = ['#155dfb', '#0f766e', '#b45309', '#7c3aed', '#be123c', '#334155']
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const list = await getList(await db(), slug, null)
+  const [list, locale] = await Promise.all([getList(await db(), slug, null), getLocale()])
+  const t = m[locale]
   const books = (list?.entries ?? []).slice(0, 6)
 
   return new ImageResponse(
@@ -21,10 +29,10 @@ export default async function Image({ params }: { params: Promise<{ slug: string
           Leesplank
         </div>
         <div style={{ display: 'flex', marginTop: 28, fontSize: 64, fontWeight: 700, color: '#111827', lineHeight: 1.1, maxWidth: 1050 }}>
-          {list?.title ?? 'Boekenlijst'}
+          {list?.title ?? t.bookList}
         </div>
         <div style={{ display: 'flex', marginTop: 14, fontSize: 30, color: '#64748b', fontFamily: 'sans-serif' }}>
-          {list ? describeList(list) : ''}
+          {list ? describeList(list, locale) : ''}
         </div>
         <div style={{ display: 'flex', gap: 22, marginTop: 'auto', alignItems: 'flex-end' }}>
           {books.map((b, i) =>

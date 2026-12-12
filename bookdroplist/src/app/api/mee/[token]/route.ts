@@ -10,8 +10,8 @@ export const POST = handle(async (_request: NextRequest, { params }: Ctx) => {
   const { data: slug, error } = await client.rpc('join_list', { p_token: token })
   if (error) {
     console.error('join_list failed', error)
-    throw new HttpError(500, 'Meedoen lukte niet')
+    throw new HttpError(500, { nl: 'Meedoen lukte niet', en: 'Joining failed' })
   }
-  if (!slug) throw new HttpError(404, 'Deze uitnodiging werkt niet meer. Vraag om een nieuwe link.')
+  if (!slug) throw new HttpError(404, { nl: 'Deze uitnodiging werkt niet meer. Vraag om een nieuwe link.', en: 'This invitation no longer works. Ask for a new link.' })
   return NextResponse.json({ slug })
 })

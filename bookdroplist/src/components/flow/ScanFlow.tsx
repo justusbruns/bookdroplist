@@ -18,6 +18,89 @@ import { cn } from '@/lib/cn'
 import { bookCount } from '@/lib/text'
 import type { RecognizeEvent, RecognizedBook, WorkCandidate } from '@/lib/types'
 import DescriptionInput from '../list/DescriptionInput'
+import { messages } from '@/lib/i18n'
+import { useLocale } from '../i18n/LocaleProvider'
+
+const m = messages(
+  {
+    newList: 'Nieuwe lijst',
+    whereTo: 'Waar komen de boeken?',
+    to: 'Naar',
+    busyPhoto: 'Ruggen lezen…',
+    busyLink: 'Pagina lezen…',
+    busyTitles: 'Titels opzoeken…',
+    shortShelf: 'Plank',
+    shortCodes: 'Barcode',
+    shortType: 'Typen',
+    shortLink: 'Link',
+    shortPhoto: "Foto's",
+    addFailed: 'Toevoegen lukte niet',
+    createFailed: 'De lijst kon niet worden gemaakt',
+    title: 'Boeken toevoegen',
+    subtitle: 'Kies hoe. Daarna vink je aan wat klopt.',
+    privacy: "Foto's en teksten worden alleen gelezen, nooit bewaard.",
+    readingLink: 'We halen de boeken uit de tekst. Bij een lang artikel duurt dat even.',
+    readingTitles: 'We zoeken elke titel op, met omslag.',
+    readingPhoto: 'Meestal binnen 10 seconden. Je kunt het lijstje alvast nakijken terwijl we de omslagen zoeken.',
+    confirmReset: 'Alles wissen en opnieuw beginnen?',
+    startOver: 'Begin opnieuw',
+    found: (books: string) => `${books} gevonden`,
+    findingCovers: 'Omslagen zoeken… Vink alvast uit wat niet klopt.',
+    reviewHint: 'Vink uit wat niet klopt. Verkeerd boek? Tik op het potlood.',
+    emptyHint: 'Zoek op titel, schrijver of ISBN, of kies hieronder een andere manier.',
+    cutOff: 'Een paar boeken vallen deels buiten de foto. Maak ook een foto van die kant, dan lees ik ze helemaal.',
+    addMore: 'Meer boeken toevoegen',
+    missing: 'Mist er een boek?',
+    notFound: (isbns: string) => `Niet gevonden: ${isbns}. Typ de titel hierboven om ze toe te voegen.`,
+    whereThey: 'Waar komen ze?',
+    listName: 'Naam van de nieuwe lijst',
+    listNamePlaceholder: 'Mijn boeken',
+    description: 'Korte beschrijving (optioneel)',
+    adding: 'Toevoegen…',
+    creating: 'Lijst maken…',
+    putOn: (books: string, list: string | undefined) => `Zet ${books} op ${list}`,
+    create: (books: string) => `Maak lijst met ${books}`,
+  },
+  {
+    newList: 'New list',
+    whereTo: 'Where do the books go?',
+    to: 'To',
+    busyPhoto: 'Reading spines…',
+    busyLink: 'Reading page…',
+    busyTitles: 'Looking up titles…',
+    shortShelf: 'Shelf',
+    shortCodes: 'Barcode',
+    shortType: 'Type',
+    shortLink: 'Link',
+    shortPhoto: 'Photos',
+    addFailed: 'Adding failed',
+    createFailed: 'The list could not be created',
+    title: 'Add books',
+    subtitle: 'Choose how. Then tick what is right.',
+    privacy: 'Photos and texts are only read, never stored.',
+    readingLink: 'We are getting the books out of the text. A long article takes a moment.',
+    readingTitles: 'We are looking up each title, with its cover.',
+    readingPhoto: 'Usually within 10 seconds. You can check the list while we look for the covers.',
+    confirmReset: 'Clear everything and start over?',
+    startOver: 'Start over',
+    found: (books: string) => `${books} found`,
+    findingCovers: 'Finding covers… Untick anything that is wrong in the meantime.',
+    reviewHint: 'Untick anything that is wrong. Wrong book? Tap the pencil.',
+    emptyHint: 'Search by title, author or ISBN, or choose another way below.',
+    cutOff: 'A few books are partly outside the photo. Take a photo of that side too, and I will read them in full.',
+    addMore: 'Add more books',
+    missing: 'Missing a book?',
+    notFound: (isbns: string) => `Not found: ${isbns}. Type the title above to add them.`,
+    whereThey: 'Where do they go?',
+    listName: 'Name of the new list',
+    listNamePlaceholder: 'My books',
+    description: 'Short description (optional)',
+    adding: 'Adding…',
+    creating: 'Creating list…',
+    putOn: (books: string, list: string | undefined) => `Add ${books} to ${list}`,
+    create: (books: string) => `Create list with ${books}`,
+  },
+)
 
 type Step = 'pick' | 'reading' | 'review' | 'saving'
 
@@ -57,17 +140,18 @@ function TargetPicker({
   onChange: (slug: string) => void
   className?: string
 }) {
-  const name = lists.find((l) => l.slug === value)?.title ?? 'Nieuwe lijst'
+  const t = m[useLocale()]
+  const name = lists.find((l) => l.slug === value)?.title ?? t.newList
   return (
     <label className={className}>
-      <span className="sr-only">Waar komen de boeken?</span>
+      <span className="sr-only">{t.whereTo}</span>
       <span aria-hidden className="pointer-events-none flex min-w-0 items-center gap-1">
-        <span className="shrink-0 opacity-70">Naar</span>
+        <span className="shrink-0 opacity-70">{t.to}</span>
         <span className="truncate font-medium">{name}</span>
         <ChevronDown className="size-4 shrink-0" />
       </span>
       <select value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0">
-        <option value="">Nieuwe lijst</option>
+        <option value="">{t.newList}</option>
         {lists.map((l) => (
           <option key={l.slug} value={l.slug}>{l.title}</option>
         ))}
@@ -75,11 +159,6 @@ function TargetPicker({
     </label>
   )
 }
-
-/** Short names for the four ways, under the checklist */
-const BUSY = { photo: 'Ruggen lezen…', link: 'Pagina lezen…', titles: 'Titels opzoeken…' } as const
-
-const SHORT: Record<AddWay, string> = { shelf: 'Plank', codes: 'Barcode', type: 'Typen', link: 'Link', photo: "Foto's" }
 
 /**
  * Adding books, five ways: a photo of a shelf or stack (the camera, which also
@@ -90,6 +169,11 @@ const SHORT: Record<AddWay, string> = { shelf: 'Plank', codes: 'Barcode', type: 
  * picks the list; ?url= / ?text= (sharing to the installed app) reads a link.
  */
 export default function ScanFlow({ lists }: { lists: TargetList[] }) {
+  const locale = useLocale()
+  const t = m[locale]
+  // Short names for the four ways, under the checklist
+  const BUSY = { photo: t.busyPhoto, link: t.busyLink, titles: t.busyTitles } as const
+  const SHORT: Record<AddWay, string> = { shelf: t.shortShelf, codes: t.shortCodes, type: t.shortType, link: t.shortLink, photo: t.shortPhoto }
   const router = useRouter()
   const params = useSearchParams()
   const pathname = usePathname()
@@ -267,7 +351,7 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
       router.push(target ? `/l/${slug}` : `/l/${slug}?nieuw=1`)
       router.refresh()
     } catch (err) {
-      setError(errorText(err, target ? 'Toevoegen lukte niet' : 'De lijst kon niet worden gemaakt'))
+      setError(errorText(err, target ? t.addFailed : t.createFailed))
       setStep('review')
     }
   }
@@ -328,8 +412,8 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
       <div className="mx-auto max-w-xl">
         {shared}
         <div className="text-center">
-          <h1 className="page-title">Boeken toevoegen</h1>
-          <p className="page-subtitle mx-auto max-w-md">Kies hoe. Daarna vink je aan wat klopt.</p>
+          <h1 className="page-title">{t.title}</h1>
+          <p className="page-subtitle mx-auto max-w-md">{t.subtitle}</p>
           {lists.length > 0 && (
             <TargetPicker
               lists={lists}
@@ -354,15 +438,15 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
                   <Icon className="size-5" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block font-medium">{label}</span>
-                  <span className={cn('block text-sm', i === 0 ? 'text-primary-foreground/80' : 'text-muted-foreground')}>{hint}</span>
+                  <span className="block font-medium">{label[locale]}</span>
+                  <span className={cn('block text-sm', i === 0 ? 'text-primary-foreground/80' : 'text-muted-foreground')}>{hint[locale]}</span>
                 </span>
               </button>
             </li>
           ))}
         </ul>
         {error && <Alert className="mt-4">{error}</Alert>}
-        <p className="mt-8 text-center text-xs text-muted-foreground">Foto&apos;s en teksten worden alleen gelezen, nooit bewaard.</p>
+        <p className="mt-8 text-center text-xs text-muted-foreground">{t.privacy}</p>
       </div>
     )
   }
@@ -379,10 +463,10 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
         <p className="mt-4 font-medium">{BUSY[busy ?? 'photo']}</p>
         <p className="mt-1 text-sm text-muted-foreground">
           {busy === 'link'
-            ? 'We halen de boeken uit de tekst. Bij een lang artikel duurt dat even.'
+            ? t.readingLink
             : busy === 'titles'
-              ? 'We zoeken elke titel op, met omslag.'
-              : 'Meestal binnen 10 seconden. Je kunt het lijstje alvast nakijken terwijl we de omslagen zoeken.'}
+              ? t.readingTitles
+              : t.readingPhoto}
         </p>
       </div>
     )
@@ -397,7 +481,7 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
       <button
         type="button"
         onClick={() => {
-          if (items.length && !confirm('Alles wissen en opnieuw beginnen?')) return
+          if (items.length && !confirm(t.confirmReset)) return
           setItems([])
           setTitle('')
           setDescription('')
@@ -405,16 +489,16 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
         }}
         className="-ml-2 mb-2 inline-flex h-11 items-center gap-1 px-2 text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="size-4" /> Begin opnieuw
+        <ArrowLeft className="size-4" /> {t.startOver}
       </button>
-      <h1 className="page-title">{items.length ? `${bookCount(items.length)} gevonden` : 'Boeken toevoegen'}</h1>
+      <h1 className="page-title">{items.length ? t.found(bookCount(items.length, locale)) : t.title}</h1>
       <p className="page-subtitle">
         {matching > 0 ? (
-          <><Loader2 className="mr-1 inline size-4 animate-spin" /> Omslagen zoeken… Vink alvast uit wat niet klopt.</>
+          <><Loader2 className="mr-1 inline size-4 animate-spin" /> {t.findingCovers}</>
         ) : items.length ? (
-          'Vink uit wat niet klopt. Verkeerd boek? Tik op het potlood.'
+          t.reviewHint
         ) : (
-          'Zoek op titel, schrijver of ISBN, of kies hieronder een andere manier.'
+          t.emptyHint
         )}
       </p>
 
@@ -432,7 +516,7 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
         <p className="mt-3 flex items-start gap-2 rounded-md bg-secondary px-3 py-3 text-sm">
           <Camera className="mt-0.5 size-4 shrink-0 text-primary" />
           <span>
-            Een paar boeken vallen deels buiten de foto. Maak ook een foto van die kant, dan lees ik ze helemaal.
+            {t.cutOff}
           </span>
         </p>
       )}
@@ -443,13 +527,13 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
         </p>
       )}
 
-      <div className="mt-4 grid grid-cols-5 gap-2" role="group" aria-label="Meer boeken toevoegen">
+      <div className="mt-4 grid grid-cols-5 gap-2" role="group" aria-label={t.addMore}>
         {ADD_WAYS.map(({ way, icon: Icon, label }) => (
           <button
             key={way}
             type="button"
             onClick={() => choose(way)}
-            aria-label={label}
+            aria-label={label[locale]}
             className="flex h-16 flex-col items-center justify-center gap-1 rounded-lg border bg-card text-xs font-medium hover:bg-muted/60"
           >
             <Icon className="size-5 text-primary" />
@@ -459,11 +543,11 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
       </div>
 
       <div className="mt-6">
-        <p className="mb-2 text-sm font-medium">Mist er een boek?</p>
+        <p className="mb-2 text-sm font-medium">{t.missing}</p>
         <BookSearch onPick={addManual} autoFocus={items.length === 0} />
         {unknownIsbns.length > 0 && (
           <p className="mt-3 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
-            Niet gevonden: {unknownIsbns.join(', ')}. Typ de titel hierboven om ze toe te voegen.
+            {t.notFound(unknownIsbns.join(', '))}
           </p>
         )}
       </div>
@@ -471,7 +555,7 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
       <section className="mt-8 space-y-3">
         {lists.length > 0 && (
           <div>
-            <p className="section-title">Waar komen ze?</p>
+            <p className="section-title">{t.whereThey}</p>
             <TargetPicker
               lists={lists}
               value={target}
@@ -482,9 +566,9 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
         )}
         {!target && (
           <div>
-            <label htmlFor="list-title" className="section-title block">Naam van de nieuwe lijst</label>
-            <input id="list-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Mijn boeken" className="input mt-2" maxLength={120} />
-            <label htmlFor="list-description" className="sr-only">Korte beschrijving (optioneel)</label>
+            <label htmlFor="list-title" className="section-title block">{t.listName}</label>
+            <input id="list-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t.listNamePlaceholder} className="input mt-2" maxLength={120} />
+            <label htmlFor="list-description" className="sr-only">{t.description}</label>
             <DescriptionInput id="list-description" value={description} onChange={setDescription} className="mt-2" />
           </div>
         )}
@@ -496,10 +580,10 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
         <Button size="xl" className="w-full shadow-lg" disabled={!checked || step === 'saving'} onClick={save}>
           {step === 'saving' ? <Loader2 className="animate-spin" /> : <Check />}
           {step === 'saving'
-            ? target ? 'Toevoegen…' : 'Lijst maken…'
+            ? target ? t.adding : t.creating
             : target
-              ? `Zet ${bookCount(checked)} op ${lists.find((l) => l.slug === target)?.title}`
-              : `Maak lijst met ${bookCount(checked)}`}
+              ? t.putOn(bookCount(checked, locale), lists.find((l) => l.slug === target)?.title)
+              : t.create(bookCount(checked, locale))}
         </Button>
       </div>
     </div>

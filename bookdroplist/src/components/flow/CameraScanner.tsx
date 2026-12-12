@@ -6,6 +6,65 @@ import { createDetector } from '@/lib/barcode'
 import { isIsbn13 } from '@/lib/isbn'
 import { bookCount } from '@/lib/text'
 import { cn } from '@/lib/cn'
+import { messages } from '@/lib/i18n'
+import { useLocale } from '../i18n/LocaleProvider'
+
+const m = messages(
+  {
+    noAccess: 'Geef de browser toegang tot je camera.',
+    noStart: 'De camera kon niet worden gestart.',
+    camera: 'Camera',
+    scanCodes: 'Barcodes scannen',
+    close: 'Sluiten',
+    torchOff: 'Lamp uit',
+    torchOn: 'Lamp aan',
+    starting: 'Camera starten…',
+    hintShelf: 'Druk op de knop voor een foto van de plank, of houd een barcode in beeld',
+    hintQr: 'Houd de barcode op de achterkant, of een QR-code, in het kader',
+    hintCode: 'Houd de barcode op de achterkant in het kader',
+    notFound: (isbn: string) => `${isbn}: niet gevonden`,
+    readingShelf: 'Plank lezen',
+    readingShelfBusy: 'Plank lezen…',
+    photoFailed: 'Deze foto kon niet worden gelezen',
+    shelfCount: (books: string) => `Plank: ${books}`,
+    noneOnPhoto: 'Geen boeken gevonden op deze foto',
+    noneFound: 'Geen boeken gevonden',
+    failed: 'Mislukt',
+    none: 'Geen',
+    pickPhotos: "Kies uit je foto's",
+    shoot: 'Foto van de plank',
+    doneCount: (n: number) => `Klaar · ${n}`,
+    done: 'Klaar',
+    doneAdded: (books: string) => `Klaar, ${books} toegevoegd`,
+  },
+  {
+    noAccess: 'Give your browser access to your camera.',
+    noStart: 'The camera could not be started.',
+    camera: 'Camera',
+    scanCodes: 'Scan barcodes',
+    close: 'Close',
+    torchOff: 'Light off',
+    torchOn: 'Light on',
+    starting: 'Starting camera…',
+    hintShelf: 'Press the button for a photo of the shelf, or hold a barcode in view',
+    hintQr: 'Hold the barcode on the back, or a QR code, inside the frame',
+    hintCode: 'Hold the barcode on the back inside the frame',
+    notFound: (isbn: string) => `${isbn}: not found`,
+    readingShelf: 'Reading shelf',
+    readingShelfBusy: 'Reading shelf…',
+    photoFailed: 'This photo could not be read',
+    shelfCount: (books: string) => `Shelf: ${books}`,
+    noneOnPhoto: 'No books found in this photo',
+    noneFound: 'No books found',
+    failed: 'Failed',
+    none: 'None',
+    pickPhotos: 'Choose from your photos',
+    shoot: 'Photo of the shelf',
+    doneCount: (n: number) => `Done · ${n}`,
+    done: 'Done',
+    doneAdded: (books: string) => `Done, ${books} added`,
+  },
+)
 
 export interface ScanResult {
   isbn: string
@@ -58,11 +117,13 @@ export default function CameraScanner({
   onClose: () => void
   top?: React.ReactNode
 }) {
+  const locale = useLocale()
+  const t = m[locale]
   const video = useRef<HTMLVideoElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
   const audio = useRef<AudioContext | null>(null)
   const [state, setState] = useState<'starting' | 'scanning' | 'error'>('starting')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<'noAccess' | 'noStart' | null>(null)
   const [caught, setCaught] = useState<Catch[]>([])
   const [torch, setTorch] = useState<boolean | null>(null)
   const [flash, setFlash] = useState(0)
@@ -136,8 +197,8 @@ export default function CameraScanner({
         setState('error')
         setError(
           err instanceof DOMException && err.name === 'NotAllowedError'
-            ? 'Geef de browser toegang tot je camera.'
-            : 'De camera kon niet worden gestart.',
+            ? 'noAccess'
+            : 'noStart',
         )
       }
     }
@@ -205,7 +266,7 @@ export default function CameraScanner({
       className="fixed inset-0 z-[60] flex flex-col bg-black text-white"
       role="dialog"
       aria-modal
-      aria-label={shelf ? 'Camera' : 'Barcodes scannen'}
+      aria-label={shelf ? t.camera : t.scanCodes}
       onPointerDown={wakeAudio}
     >
       <div className="relative flex-1 overflow-hidden">
@@ -225,12 +286,12 @@ export default function CameraScanner({
           )}
         </div>
         <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 p-4" style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }}>
-          <button type="button" onClick={onClose} aria-label="Sluiten" className="grid size-11 shrink-0 place-items-center rounded-full bg-black/50 backdrop-blur">
+          <button type="button" onClick={onClose} aria-label={t.close} className="grid size-11 shrink-0 place-items-center rounded-full bg-black/50 backdrop-blur">
             <X className="size-6" />
           </button>
           <div className="min-w-0">{top}</div>
           {torch !== null ? (
-            <button type="button" onClick={toggleTorch} aria-label={torch ? 'Lamp uit' : 'Lamp aan'} className={cn('grid size-11 shrink-0 place-items-center rounded-full backdrop-blur', torch ? 'bg-white text-black' : 'bg-black/50')}>
+            <button type="button" onClick={toggleTorch} aria-label={torch ? t.torchOff : t.torchOn} className={cn('grid size-11 shrink-0 place-items-center rounded-full backdrop-blur', torch ? 'bg-white text-black' : 'bg-black/50')}>
               <Flashlight className="size-5" />
             </button>
           ) : (
@@ -239,14 +300,14 @@ export default function CameraScanner({
         </div>
         <p className="absolute inset-x-6 bottom-4 mx-auto w-fit rounded-2xl bg-black/55 px-3 py-1.5 text-center text-sm text-white backdrop-blur">
           {state === 'starting'
-            ? 'Camera starten…'
+            ? t.starting
             : state === 'error'
-              ? error
+              ? error && t[error]
               : shelf
-                ? 'Druk op de knop voor een foto van de plank, of houd een barcode in beeld'
+                ? t.hintShelf
                 : onLink
-                  ? 'Houd de barcode op de achterkant, of een QR-code, in het kader'
-                  : 'Houd de barcode op de achterkant in het kader'}
+                  ? t.hintQr
+                  : t.hintCode}
         </p>
       </div>
 
@@ -262,16 +323,16 @@ export default function CameraScanner({
                   title={c.title ?? c.isbn}
                 >
                   {c.pending ? <Loader2 className="size-3.5 shrink-0 animate-spin" /> : c.title ? <Check className="size-3.5 shrink-0 text-green-400" /> : <ScanBarcode className="size-3.5 shrink-0 text-amber-400" />}
-                  <span className="line-clamp-3 leading-tight">{c.pending ? c.isbn : c.title ?? `${c.isbn}: niet gevonden`}</span>
+                  <span className="line-clamp-3 leading-tight">{c.pending ? c.isbn : c.title ?? t.notFound(c.isbn)}</span>
                 </li>
               ) : (
                 <li
                   key={c.key}
                   className="catch-in relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-white/10"
                   aria-label={
-                    c.count === null ? 'Plank lezen' : c.failed ? 'Deze foto kon niet worden gelezen' : c.count ? `Plank: ${bookCount(c.count)}` : 'Geen boeken gevonden op deze foto'
+                    c.count === null ? t.readingShelf : c.failed ? t.photoFailed : c.count ? t.shelfCount(bookCount(c.count, locale)) : t.noneOnPhoto
                   }
-                  title={c.count === null ? 'Plank lezen…' : c.failed ? 'Deze foto kon niet worden gelezen' : c.count ? `Plank: ${bookCount(c.count)}` : 'Geen boeken gevonden'}
+                  title={c.count === null ? t.readingShelfBusy : c.failed ? t.photoFailed : c.count ? t.shelfCount(bookCount(c.count, locale)) : t.noneFound}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={c.thumb} alt="" className="size-full object-cover" />
@@ -279,11 +340,11 @@ export default function CameraScanner({
                     {c.count === null ? (
                       <Loader2 className="size-3.5 animate-spin" />
                     ) : c.failed ? (
-                      <span className="text-amber-400">Mislukt</span>
+                      <span className="text-amber-400">{t.failed}</span>
                     ) : c.count ? (
-                      bookCount(c.count)
+                      bookCount(c.count, locale)
                     ) : (
-                      <span className="text-amber-400">Geen</span>
+                      <span className="text-amber-400">{t.none}</span>
                     )}
                   </span>
                 </li>
@@ -297,8 +358,8 @@ export default function CameraScanner({
             <button
               type="button"
               onClick={() => gallery.current?.click()}
-              aria-label="Kies uit je foto's"
-              title="Kies uit je foto's"
+              aria-label={t.pickPhotos}
+              title={t.pickPhotos}
               className="grid size-12 place-items-center justify-self-start rounded-full bg-white/15"
             >
               <ImagePlus className="size-6" />
@@ -307,7 +368,7 @@ export default function CameraScanner({
               type="button"
               onClick={shoot}
               disabled={state !== 'scanning'}
-              aria-label="Foto van de plank"
+              aria-label={t.shoot}
               className="size-[4.5rem] justify-self-center rounded-full border-4 border-white p-1 transition-transform active:scale-90 disabled:opacity-40"
             >
               <span className="block size-full rounded-full bg-white" />
@@ -318,7 +379,7 @@ export default function CameraScanner({
               className="flex h-12 items-center gap-1.5 justify-self-end whitespace-nowrap rounded-full bg-primary px-4 font-medium text-primary-foreground"
             >
               {busy ? <Loader2 className="size-4 animate-spin" /> : found ? <BookOpen className="size-4" /> : null}
-              {found ? `Klaar · ${found}` : 'Klaar'}
+              {found ? t.doneCount(found) : t.done}
             </button>
             <input
               ref={gallery}
@@ -334,7 +395,7 @@ export default function CameraScanner({
           </div>
         ) : (
           <button type="button" onClick={onClose} className="h-12 w-full rounded-lg bg-primary font-medium text-primary-foreground">
-            {found ? `Klaar, ${bookCount(found)} toegevoegd` : 'Klaar'}
+            {found ? t.doneAdded(bookCount(found, locale)) : t.done}
           </button>
         )}
       </div>

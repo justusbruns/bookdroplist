@@ -1,9 +1,16 @@
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/api'
 import { getSession } from '@/lib/session'
+import type { Metadata } from 'next'
 import ScanFlow, { type TargetList } from '@/components/flow/ScanFlow'
+import { messages } from '@/lib/i18n'
+import { getT } from '@/lib/locale'
 
-export const metadata = { title: 'Boeken toevoegen' }
+const m = messages({ metaTitle: 'Boeken toevoegen' }, { metaTitle: 'Add books' })
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT(m)).metaTitle }
+}
 
 export default async function NewListPage({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
   const session = await getSession()

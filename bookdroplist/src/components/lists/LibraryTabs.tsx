@@ -1,14 +1,22 @@
 import Link from 'next/link'
 import { cn } from '@/lib/cn'
+import { messages } from '@/lib/i18n'
+import { getT } from '@/lib/locale'
+
+const m = messages(
+  { mine: 'Mijn lijsten', discover: 'Ontdekken', library: 'Bibliotheek' },
+  { mine: 'My lists', discover: 'Discover', library: 'Library' },
+)
 
 /** Bibliotheek: my lists and everyone's public lists, as two tabs */
-export default function LibraryTabs({ active, mineCount }: { active: 'mine' | 'discover'; mineCount?: number }) {
+export default async function LibraryTabs({ active, mineCount }: { active: 'mine' | 'discover'; mineCount?: number }) {
+  const t = await getT(m)
   const tabs = [
-    { key: 'mine', href: '/', label: 'Mijn lijsten', count: mineCount },
-    { key: 'discover', href: '/ontdek', label: 'Ontdekken' },
+    { key: 'mine', href: '/', label: t.mine, count: mineCount },
+    { key: 'discover', href: '/ontdek', label: t.discover },
   ] as const
   return (
-    <nav className="flex w-full rounded-full bg-muted p-1 sm:w-fit" aria-label="Bibliotheek">
+    <nav className="flex w-full rounded-full bg-muted p-1 sm:w-fit" aria-label={t.library}>
       {tabs.map((tab) => {
         const current = tab.key === active
         return (

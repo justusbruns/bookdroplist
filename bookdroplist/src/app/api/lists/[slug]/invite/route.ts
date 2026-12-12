@@ -11,7 +11,7 @@ export const POST = handle(async (_request: NextRequest, { params }: Ctx) => {
   const { error } = await client.from('list_invites').upsert({ list_id: listId, token, created_at: new Date().toISOString() })
   if (error) {
     console.error('Invite failed', error)
-    throw new HttpError(500, 'De uitnodigingslink kon niet worden gemaakt')
+    throw new HttpError(500, { nl: 'De uitnodigingslink kon niet worden gemaakt', en: 'The invitation link could not be created' })
   }
   return NextResponse.json({ token })
 })
@@ -21,6 +21,6 @@ export const DELETE = handle(async (_request: NextRequest, { params }: Ctx) => {
   const { slug } = await params
   const { client, listId } = await ownList(slug)
   const { error } = await client.from('list_invites').delete().eq('list_id', listId)
-  if (error) throw new HttpError(500, 'Uitzetten lukte niet')
+  if (error) throw new HttpError(500, { nl: 'Uitzetten lukte niet', en: 'Turning it off failed' })
   return NextResponse.json({ ok: true })
 })

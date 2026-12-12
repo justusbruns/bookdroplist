@@ -2,6 +2,9 @@
 import { edgeFor, shrinkImage } from './shrinkImage'
 import type { RecognizeEvent, RecognizedBook, WorkCandidate } from './types'
 
+/** English when the page is in English (the <html lang> the layout sets), else Dutch */
+const en = () => typeof document !== 'undefined' && document.documentElement.lang === 'en'
+
 /** Below this, a book read from a photo starts unticked */
 export const CONFIDENT = 0.6
 
@@ -25,7 +28,7 @@ export async function api<T = Record<string, unknown>>(
 }
 
 /** The message to show for a caught error */
-export function errorText(err: unknown, fallback = 'Er ging iets mis'): string {
+export function errorText(err: unknown, fallback = en() ? 'Something went wrong' : 'Er ging iets mis'): string {
   return err instanceof Error && err.message ? err.message : fallback
 }
 
@@ -41,7 +44,7 @@ export async function recognizePhotos(
   const form = new FormData()
   const photos = Array.from(files).slice(0, 4)
   for (const f of photos) form.append('image', await shrinkImage(f, edgeFor(photos.length)), 'foto.jpg')
-  return readEvents(await fetch('/api/recognize', { method: 'POST', body: form }), 'Het lezen van de foto lukte niet', onEvent)
+  return readEvents(await fetch('/api/recognize', { method: 'POST', body: form }), en() ? 'Reading the photo failed' : 'Het lezen van de foto lukte niet', onEvent)
 }
 
 /**
@@ -60,7 +63,7 @@ export async function importLink(
     // titles: one per line, looked up as typed
     body: JSON.stringify({ input, titles }),
   })
-  return readEvents(res, 'Deze link lezen lukte niet', onEvent)
+  return readEvents(res, en() ? 'Reading this link failed' : 'Deze link lezen lukte niet', onEvent)
 }
 
 /** The stream of JSON lines from recognize or import, event by event */
@@ -114,10 +117,10 @@ export function geocode(place: string) {
 /** The device's position, with a Dutch error to show when it is not available */
 export function currentPosition(precise = false): Promise<{ lat: number; lng: number }> {
   return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) return reject(new Error('Je browser deelt geen locatie. Vul een postcode in.'))
+    if (!navigator.geolocation) return reject(new Error(en() ? 'Your browser does not share a location. Enter a postcode.' : 'Je browser deelt geen locatie. Vul een postcode in.'))
     navigator.geolocation.getCurrentPosition(
       (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => reject(new Error('Locatie niet beschikbaar. Vul een postcode in.')),
+      () => reject(new Error(en() ? 'Location not available. Enter a postcode.' : 'Locatie niet beschikbaar. Vul een postcode in.')),
       { enableHighAccuracy: precise, timeout: 10000 },
     )
   })

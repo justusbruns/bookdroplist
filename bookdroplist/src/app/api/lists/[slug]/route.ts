@@ -13,7 +13,7 @@ export const PATCH = handle(async (request: NextRequest, { params }: Ctx) => {
 
   if (typeof body.title === 'string') {
     const t = body.title.trim().slice(0, 120)
-    if (!t) throw new HttpError(400, 'Geef de lijst een naam')
+    if (!t) throw new HttpError(400, { nl: 'Geef de lijst een naam', en: 'Give the list a name' })
     update.name = t
   }
   if (typeof body.description === 'string' || body.description === null) {
@@ -32,7 +32,7 @@ export const PATCH = handle(async (request: NextRequest, { params }: Ctx) => {
     let lat = Number(location.lat)
     let lng = Number(location.lng)
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-      throw new HttpError(400, 'Ongeldige locatie')
+      throw new HttpError(400, { nl: 'Ongeldige locatie', en: 'Invalid location' })
     }
     // A home address never leaves the server more precise than ~500 m
     if (kind === 'private') ({ lat, lng } = roundPrivate(lat, lng))
@@ -44,12 +44,12 @@ export const PATCH = handle(async (request: NextRequest, { params }: Ctx) => {
     })
   }
 
-  if (Object.keys(update).length === 0) throw new HttpError(400, 'Niets om op te slaan')
+  if (Object.keys(update).length === 0) throw new HttpError(400, { nl: 'Niets om op te slaan', en: 'Nothing to save' })
   update.updated_at = new Date().toISOString()
   const { error } = await client.from('lists').update(update).eq('id', listId)
   if (error) {
     console.error('Update list failed', error)
-    throw new HttpError(500, 'Opslaan lukte niet')
+    throw new HttpError(500, { nl: 'Opslaan lukte niet', en: 'Saving failed' })
   }
   return NextResponse.json({ ok: true, locationName: update.location_name ?? null })
 })
@@ -58,6 +58,6 @@ export const DELETE = handle(async (_request: NextRequest, { params }: Ctx) => {
   const { slug } = await params
   const { client, listId } = await ownList(slug)
   const { error } = await client.from('lists').delete().eq('id', listId)
-  if (error) throw new HttpError(500, 'Verwijderen lukte niet')
+  if (error) throw new HttpError(500, { nl: 'Verwijderen lukte niet', en: 'Deleting failed' })
   return NextResponse.json({ ok: true })
 })

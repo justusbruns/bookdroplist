@@ -8,6 +8,25 @@ import { checkHandle } from '@/lib/handle'
 import Avatar from '@/components/profile/Avatar'
 import ListCard from '@/components/lists/ListCard'
 import { LinkButton } from '@/components/ui/Button'
+import { messages } from '@/lib/i18n'
+import { getT } from '@/lib/locale'
+
+const m = messages(
+  {
+    notFound: 'Niet gevonden',
+    description: (name: string) => `De boekenlijsten van ${name} op Leesplank`,
+    edit: 'Aanpassen',
+    emptyOwn: 'Nog geen openbare lijsten. Zet een lijst op je profielpagina via Profiel.',
+    empty: (name: string) => `${name} heeft nog geen openbare lijsten.`,
+  },
+  {
+    notFound: 'Not found',
+    description: (name: string) => `${name}’s book lists on Leesplank`,
+    edit: 'Edit',
+    emptyOwn: 'No public lists yet. Put a list on your profile page via Profile.',
+    empty: (name: string) => `${name} has no public lists yet.`,
+  },
+)
 
 type Props = { params: Promise<{ handle: string }> }
 
@@ -27,10 +46,10 @@ const getProfile = cache(async (raw: string): Promise<PublicProfile | null> => {
 })
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const profile = await getProfile((await params).handle)
-  if (!profile) return { title: 'Niet gevonden' }
+  const [profile, t] = await Promise.all([getProfile((await params).handle), getT(m)])
+  if (!profile) return { title: t.notFound }
   const name = profile.display_name ?? profile.handle
-  return { title: `${name}`, description: `De boekenlijsten van ${name} op Leesplank` }
+  return { title: `${name}`, description: t.description(name) }
 }
 
 /** leesplank/<handle>: the lists someone made public */
@@ -38,7 +57,7 @@ export default async function PublicProfilePage({ params }: Props) {
   const profile = await getProfile((await params).handle)
   if (!profile) notFound()
 
-  const [client, session] = await Promise.all([db(), getSession()])
+  const [client, session, t] = await Promise.all([db(), getSession(), getT(m)])
   const lists = await getMyLists(client, profile.id, { publicOnly: true })
   const name = profile.display_name ?? profile.handle
   const own = session?.userId === profile.id
@@ -53,7 +72,7 @@ export default async function PublicProfilePage({ params }: Props) {
         </div>
         {own && (
           <LinkButton href="/profiel" variant="outline" className="hidden sm:inline-flex">
-            Aanpassen
+            {t.edit}
           </LinkButton>
         )}
       </div>
@@ -68,7 +87,7 @@ export default async function PublicProfilePage({ params }: Props) {
         </ul>
       ) : (
         <div className="card mx-auto max-w-md p-8 text-center text-sm text-muted-foreground">
-          {own ? 'Nog geen openbare lijsten. Zet een lijst op je profielpagina via Profiel.' : `${name} heeft nog geen openbare lijsten.`}
+          {own ? t.emptyOwn : t.empty(name)}
         </div>
       )}
     </main>

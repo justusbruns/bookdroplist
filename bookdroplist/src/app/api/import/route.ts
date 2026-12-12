@@ -31,10 +31,10 @@ function linkIn(input: string): URL | null {
 // photo, after a first line with a name for the list. Books found by ISBN
 // arrive already matched; the rest is matched one by one.
 export const POST = handle(async (request: NextRequest) => {
-  if (!(await getSession())) throw new HttpError(401, 'Log eerst in')
+  if (!(await getSession())) throw new HttpError(401, { nl: 'Log eerst in', en: 'Log in first' })
   const { input, titles } = await body(request)
-  if (typeof input !== 'string' || !input.trim()) throw new HttpError(400, 'Plak een link of een stukje tekst')
-  if (input.length > MAX_INPUT) throw new HttpError(400, 'Dat is te veel tekst. Plak een deel, of de link.')
+  if (typeof input !== 'string' || !input.trim()) throw new HttpError(400, { nl: 'Plak een link of een stukje tekst', en: 'Paste a link or a piece of text' })
+  if (input.length > MAX_INPUT) throw new HttpError(400, { nl: 'Dat is te veel tekst. Plak een deel, of de link.', en: 'That is too much text. Paste part of it, or the link.' })
 
   // Typed titles, one per line: looked up as they are
   const url = titles === true ? null : linkIn(input)
@@ -42,9 +42,9 @@ export const POST = handle(async (request: NextRequest) => {
   try {
     source = titles === true ? fromTitles(input) : url ? await fromUrl(url) : await fromText(input)
   } catch (error) {
-    if (error instanceof ImportError) throw new HttpError(422, error.message)
+    if (error instanceof ImportError) throw new HttpError(422, error.text)
     console.error('Import failed:', error)
-    throw new HttpError(502, url ? 'Deze pagina lezen lukte niet. Plak anders de tekst.' : 'Deze tekst lezen lukte niet. Probeer het nog eens.')
+    throw new HttpError(502, url ? { nl: 'Deze pagina lezen lukte niet. Plak anders de tekst.', en: 'Reading this page failed. Paste the text instead.' } : { nl: 'Deze tekst lezen lukte niet. Probeer het nog eens.', en: 'Reading this text failed. Please try again.' })
   }
 
   const batch = crypto.randomUUID().slice(0, 8)
@@ -85,7 +85,7 @@ export const POST = handle(async (request: NextRequest) => {
     .map((r, i) => ({ r, key: `${batch}-${i}` }))
 
   if (!known.length && !byIsbn.length && !reads.length) {
-    throw new HttpError(422, url ? 'Op deze pagina vond ik geen boeken.' : 'In deze tekst vond ik geen boeken.')
+    throw new HttpError(422, url ? { nl: 'Op deze pagina vond ik geen boeken.', en: 'I found no books on this page.' } : { nl: 'In deze tekst vond ik geen boeken.', en: 'I found no books in this text.' })
   }
 
   const encoder = new TextEncoder()

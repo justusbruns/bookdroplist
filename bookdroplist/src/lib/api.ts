@@ -7,22 +7,25 @@ import { enrichWorks } from './enrich'
 import { newSlug } from './lists'
 import { checkHandle, suggestHandle } from './handle'
 import { DESCRIPTION_MAX } from './types'
+import { getLocale } from './locale'
+import type { Both } from './i18n'
 
+/** An error for the browser, in both languages; handle() answers in the visitor's */
 export class HttpError extends Error {
-  constructor(public status: number, message: string) {
-    super(message)
+  constructor(public status: number, public text: Both) {
+    super(text.en)
   }
 }
 
 export async function db(): Promise<SupabaseClient> {
   const client = await createSupabaseServerClient()
-  if (!client) throw new HttpError(500, 'Database niet geconfigureerd')
+  if (!client) throw new HttpError(500, { nl: 'Database niet geconfigureerd', en: 'Database not configured' })
   return client
 }
 
 export async function authed(): Promise<{ client: SupabaseClient; session: SessionData }> {
   const session = await getSession()
-  if (!session) throw new HttpError(401, 'Log eerst in')
+  if (!session) throw new HttpError(401, { nl: 'Log eerst in', en: 'Log in first' })
   return { client: await db(), session }
 }
 
@@ -32,11 +35,12 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
     try {
       return await fn(...args)
     } catch (error) {
+      const locale = await getLocale().catch(() => 'nl' as const)
       if (error instanceof HttpError) {
-        return NextResponse.json({ error: error.message }, { status: error.status })
+        return NextResponse.json({ error: error.text[locale] }, { status: error.status })
       }
       console.error(error)
-      return NextResponse.json({ error: 'Er ging iets mis' }, { status: 500 })
+      return NextResponse.json({ error: locale === 'en' ? 'Something went wrong' : 'Er ging iets mis' }, { status: 500 })
     }
   }
 }
@@ -62,7 +66,7 @@ interface IncomingBook {
 type Source = { url: string; title: string | null }
 
 export function parseBooks(value: unknown): IncomingBook[] {
-  if (!Array.isArray(value)) throw new HttpError(400, 'Geen boeken ontvangen')
+  if (!Array.isArray(value)) throw new HttpError(400, { nl: 'Geen boeken ontvangen', en: 'No books received' })
   const books = value
     .filter((b): b is Record<string, unknown> & { title: string } => !!b && typeof b === 'object' && typeof b.title === 'string')
     .map((b): IncomingBook => ({
@@ -75,7 +79,7 @@ export function parseBooks(value: unknown): IncomingBook[] {
       source: parseSource(b.source),
     }))
     .filter((b) => b.title.length > 0)
-  if (books.length > 200) throw new HttpError(400, 'Te veel boeken in één keer')
+  if (books.length > 200) throw new HttpError(400, { nl: 'Te veel boeken in één keer', en: 'Too many books at once' })
   return books
 }
 
@@ -130,8 +134,8 @@ export async function ownList(slug: string) {
     .select('id, user_id')
     .eq('share_url', slug)
     .maybeSingle<{ id: string; user_id: string | null }>()
-  if (!list) throw new HttpError(404, 'Lijst niet gevonden')
-  if (list.user_id !== session.userId) throw new HttpError(403, 'Alleen de eigenaar kan deze lijst aanpassen')
+  if (!list) throw new HttpError(404, { nl: 'Lijst niet gevonden', en: 'List not found' })
+  if (list.user_id !== session.userId) throw new HttpError(403, { nl: 'Alleen de eigenaar kan deze lijst aanpassen', en: 'Only the owner can change this list' })
   return { client, session, listId: list.id }
 }
 
@@ -148,7 +152,7 @@ export async function listAccess(slug: string) {
     .select('id, user_id, edit_mode')
     .eq('share_url', slug)
     .maybeSingle<{ id: string; user_id: string | null; edit_mode: string }>()
-  if (!list) throw new HttpError(404, 'Lijst niet gevonden')
+  if (!list) throw new HttpError(404, { nl: 'Lijst niet gevonden', en: 'List not found' })
   let role: ListRole = list.user_id === session.userId ? 'owner' : 'guest'
   if (role === 'guest') {
     const { data: member } = await client
@@ -181,7 +185,7 @@ export async function createList(
     .single<{ id: string }>()
   if (error || !data) {
     console.error('Create list failed', error)
-    throw new HttpError(500, 'De lijst kon niet worden gemaakt')
+    throw new HttpError(500, { nl: 'De lijst kon niet worden gemaakt', en: 'The list could not be created' })
   }
   return { id: data.id, slug }
 }
@@ -216,7 +220,7 @@ export async function addEntries(
     )
     if (error) {
       console.error('Add entries failed', error)
-      throw new HttpError(500, 'Toevoegen lukte niet')
+      throw new HttpError(500, { nl: 'Toevoegen lukte niet', en: 'Adding failed' })
     }
   }
   return { added: toAdd.length, already: books.length - toAdd.length }

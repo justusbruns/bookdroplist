@@ -11,6 +11,43 @@ import Sheet from '../ui/Sheet'
 import type { BookItem } from './ListBooks'
 import { api, errorText } from '@/lib/client'
 import { hostOf } from '@/lib/text'
+import { DATE_LOCALE, messages } from '@/lib/i18n'
+import { useLocale } from '../i18n/LocaleProvider'
+
+const m = messages(
+  {
+    removeFailed: 'Weghalen lukte niet',
+    loadingAbout: 'Beschrijving laden',
+    less: 'Minder',
+    readMore: 'Lees meer',
+    source: (name: string) => `Bron: ${name}`,
+    added: 'Toegevoegd',
+    by: ' door ',
+    on: ' op ',
+    you: 'jou',
+    foundIn: 'Gevonden in',
+    askRemove: 'Uit deze lijst halen?',
+    no: 'Nee',
+    remove: 'Weghalen',
+    removeFromList: 'Uit deze lijst halen',
+  },
+  {
+    removeFailed: 'Couldn’t remove it',
+    loadingAbout: 'Loading description',
+    less: 'Less',
+    readMore: 'Read more',
+    source: (name: string) => `Source: ${name}`,
+    added: 'Added',
+    by: ' by ',
+    on: ' on ',
+    you: 'you',
+    foundIn: 'Found in',
+    askRemove: 'Take it off this list?',
+    no: 'No',
+    remove: 'Remove',
+    removeFromList: 'Take off this list',
+  },
+)
 
 /** One book, larger; who keeps the list, or added the book, can take it off */
 export default function BookSheet({ entry, canRemove, onClose }: { entry: BookItem; canRemove: boolean; onClose: () => void }) {
@@ -19,6 +56,10 @@ export default function BookSheet({ entry, canRemove, onClose }: { entry: BookIt
   const [error, setError] = useState<string | null>(null)
   const about = useAbout(entry.bookId)
   const [more, setMore] = useState(false)
+  const locale = useLocale()
+  const t = m[locale]
+  // The names come from the server in Dutch: "jou" for yourself, "iemand" for no name
+  const addedByName = entry.mine ? t.you : entry.addedBy?.name
 
   async function remove() {
     setRemoving('busy')
@@ -28,7 +69,7 @@ export default function BookSheet({ entry, canRemove, onClose }: { entry: BookIt
       onClose()
       router.refresh()
     } catch (err) {
-      setError(errorText(err, 'Weghalen lukte niet'))
+      setError(errorText(err, t.removeFailed))
       setRemoving(null)
     }
   }
@@ -47,7 +88,7 @@ export default function BookSheet({ entry, canRemove, onClose }: { entry: BookIt
       </div>
 
       {about === 'loading' ? (
-        <div className="mt-5 space-y-2" aria-label="Beschrijving laden">
+        <div className="mt-5 space-y-2" aria-label={t.loadingAbout}>
           {[100, 92, 80].map((w) => (
             <div key={w} className="h-3 animate-pulse rounded bg-muted" style={{ width: `${w}%` }} />
           ))}
@@ -59,12 +100,12 @@ export default function BookSheet({ entry, canRemove, onClose }: { entry: BookIt
             <div className="mt-1.5 flex items-center gap-3 text-xs text-muted-foreground">
               {about.text.length > 280 && (
                 <button type="button" onClick={() => setMore(!more)} className="font-medium text-primary hover:underline">
-                  {more ? 'Minder' : 'Lees meer'}
+                  {more ? t.less : t.readMore}
                 </button>
               )}
               {about.source && (
                 <a href={about.source.url} target="_blank" rel="noopener noreferrer" className="hover:text-primary hover:underline">
-                  Bron: {about.source.name}
+                  {t.source(about.source.name)}
                 </a>
               )}
             </div>
@@ -74,21 +115,21 @@ export default function BookSheet({ entry, canRemove, onClose }: { entry: BookIt
 
       <div className="mt-5 space-y-1.5 border-t pt-4 text-sm text-muted-foreground">
         <p>
-          Toegevoegd
+          {t.added}
           {entry.addedBy && (
             <>
-              {' door '}
-              {entry.addedBy.handle && entry.addedBy.name !== 'jou' ? (
+              {t.by}
+              {entry.addedBy.handle && !entry.mine ? (
                 <Link href={`/${entry.addedBy.handle}`} className="font-medium text-foreground hover:text-primary hover:underline">
                   {entry.addedBy.name}
                 </Link>
               ) : (
-                <span className="font-medium text-foreground">{entry.addedBy.name}</span>
+                <span className="font-medium text-foreground">{addedByName}</span>
               )}
             </>
           )}
-          {' op '}
-          {new Date(entry.addedAt).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}
+          {t.on}
+          {new Date(entry.addedAt).toLocaleDateString(DATE_LOCALE[locale], { day: 'numeric', month: 'long', year: 'numeric' })}
         </p>
         {entry.source && (
           <a
@@ -98,7 +139,7 @@ export default function BookSheet({ entry, canRemove, onClose }: { entry: BookIt
             className="flex items-center gap-1.5 hover:text-primary"
           >
             <ExternalLink className="size-3.5 shrink-0" />
-            <span className="shrink-0">Gevonden in</span>
+            <span className="shrink-0">{t.foundIn}</span>
             <span className="min-w-0 truncate font-medium text-foreground underline decoration-border underline-offset-2">
               {entry.source.title ?? hostOf(entry.source.url)}
             </span>
@@ -113,17 +154,17 @@ export default function BookSheet({ entry, canRemove, onClose }: { entry: BookIt
         <div className="mt-4 border-t pt-4">
           {removing ? (
             <div className="flex items-center gap-2">
-              <p className="flex-1 text-sm">Uit deze lijst halen?</p>
+              <p className="flex-1 text-sm">{t.askRemove}</p>
               <Button variant="ghost" onClick={() => setRemoving(null)} disabled={removing === 'busy'}>
-                Nee
+                {t.no}
               </Button>
               <Button variant="destructive" onClick={remove} disabled={removing === 'busy'}>
-                {removing === 'busy' ? <Loader2 className="animate-spin" /> : <Trash2 />} Weghalen
+                {removing === 'busy' ? <Loader2 className="animate-spin" /> : <Trash2 />} {t.remove}
               </Button>
             </div>
           ) : (
             <Button variant="ghost" className="w-full text-destructive hover:text-destructive" onClick={() => setRemoving('ask')}>
-              <Trash2 /> Uit deze lijst halen
+              <Trash2 /> {t.removeFromList}
             </Button>
           )}
         </div>

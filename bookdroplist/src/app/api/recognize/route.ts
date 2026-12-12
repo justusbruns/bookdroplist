@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { handle, HttpError } from '@/lib/api'
 import { getSession } from '@/lib/session'
+import { getLocale } from '@/lib/locale'
 import { matchRead, readPhotos, unmatched, type Read } from '@/lib/recognize'
 import { limiter } from '@/lib/async'
 import type { RecognizeEvent } from '@/lib/types'
@@ -15,17 +16,18 @@ const MAX_BYTES = 10 * 1024 * 1024
 // while the photo is still being read; covers follow. The photos are only held in
 // memory for this request and never stored.
 export const POST = handle(async (request: NextRequest) => {
-  if (!(await getSession())) throw new HttpError(401, 'Log eerst in')
+  if (!(await getSession())) throw new HttpError(401, { nl: 'Log eerst in', en: 'Log in first' })
 
   const form = await request.formData()
   const files = form.getAll('image').filter((f): f is File => f instanceof File && f.size > 0)
-  if (!files.length) throw new HttpError(400, 'Geen foto ontvangen')
+  if (!files.length) throw new HttpError(400, { nl: 'Geen foto ontvangen', en: 'No photo received' })
   if (files.length > MAX_FILES || files.some((f) => f.size > MAX_BYTES || !f.type.startsWith('image/'))) {
-    throw new HttpError(400, `Maximaal ${MAX_FILES} foto's van elk 10 MB`)
+    throw new HttpError(400, { nl: `Maximaal ${MAX_FILES} foto's van elk 10 MB`, en: `At most ${MAX_FILES} photos of 10 MB each` })
   }
 
   // Keys unique across photos taken one after another
   const batch = crypto.randomUUID().slice(0, 8)
+  const locale = await getLocale()
   const encoder = new TextEncoder()
 
   const stream = new ReadableStream<Uint8Array>({
@@ -65,7 +67,13 @@ export const POST = handle(async (request: NextRequest) => {
         if (!n) send({ type: 'read', books: [] })
       } catch (error) {
         console.error('Recognition failed:', error)
-        if (!n) send({ type: 'error', message: 'Het lezen van de foto lukte niet. Probeer het nog eens.' })
+        if (!n) send({
+            type: 'error',
+            message:
+              locale === 'en'
+                ? 'Reading the photo failed. Please try again.'
+                : 'Het lezen van de foto lukte niet. Probeer het nog eens.',
+          })
       }
       await Promise.all(matches)
       controller.close()

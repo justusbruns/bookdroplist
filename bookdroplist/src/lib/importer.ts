@@ -1,4 +1,5 @@
 import 'server-only'
+import type { Both } from './i18n'
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
 import { streamArray } from './gemini'
@@ -15,7 +16,12 @@ const MAX_REDIRECTS = 4
 const MAX_TEXT = 40_000
 const MAX_ISBNS = 60
 
-export class ImportError extends Error {}
+/** Why an import can't go on, for the visitor, in both languages */
+export class ImportError extends Error {
+  constructor(public text: Both) {
+    super(text.en)
+  }
+}
 
 export interface KnownBook {
   title: string
@@ -54,14 +60,14 @@ function privateIp(ip: string): boolean {
 
 /** Only public http(s) addresses on the usual ports */
 async function checkUrl(url: URL): Promise<void> {
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new ImportError('Alleen gewone webadressen (http of https)')
-  if (url.username || url.password) throw new ImportError('Dit adres kan ik niet openen')
-  if (url.port && url.port !== '80' && url.port !== '443') throw new ImportError('Dit adres kan ik niet openen')
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new ImportError({ nl: 'Alleen gewone webadressen (http of https)', en: 'Only ordinary web addresses (http or https)' })
+  if (url.username || url.password) throw new ImportError({ nl: 'Dit adres kan ik niet openen', en: 'I can\'t open this address' })
+  if (url.port && url.port !== '80' && url.port !== '443') throw new ImportError({ nl: 'Dit adres kan ik niet openen', en: 'I can\'t open this address' })
   const host = url.hostname.replace(/^\[|\]$/g, '')
-  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) throw new ImportError('Dit adres kan ik niet openen')
+  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) throw new ImportError({ nl: 'Dit adres kan ik niet openen', en: 'I can\'t open this address' })
   const addresses = isIP(host) ? [{ address: host }] : await lookup(host, { all: true }).catch(() => [])
-  if (!addresses.length) throw new ImportError('Deze website bestaat niet, of is nu niet bereikbaar')
-  if (addresses.some((a) => privateIp(a.address))) throw new ImportError('Dit adres kan ik niet openen')
+  if (!addresses.length) throw new ImportError({ nl: 'Deze website bestaat niet, of is nu niet bereikbaar', en: 'This website doesn\'t exist, or can\'t be reached right now' })
+  if (addresses.some((a) => privateIp(a.address))) throw new ImportError({ nl: 'Dit adres kan ik niet openen', en: 'I can\'t open this address' })
 }
 
 /** GET a page: redirects checked one by one, a time limit and at most 3 MB */
@@ -82,7 +88,7 @@ async function fetchPage(start: URL): Promise<{ url: URL; body: string; type: st
         cache: 'no-store',
       })
     } catch {
-      throw new ImportError('De pagina reageerde niet. Plak anders de tekst van het artikel.')
+      throw new ImportError({ nl: 'De pagina reageerde niet. Plak anders de tekst van het artikel.', en: 'The page didn\'t respond. Paste the text of the article instead.' })
     }
     if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
       url = new URL(res.headers.get('location')!, url)
@@ -91,14 +97,14 @@ async function fetchPage(start: URL): Promise<{ url: URL; body: string; type: st
     if (!res.ok) {
       throw new ImportError(
         res.status === 401 || res.status === 403 || res.status === 429
-          ? 'Deze website laat ons niet binnen. Kopieer de tekst van het artikel en plak die hier.'
+          ? { nl: 'Deze website laat ons niet binnen. Kopieer de tekst van het artikel en plak die hier.', en: 'This website won\'t let us in. Copy the text of the article and paste it here.' }
           : res.status === 404
-            ? 'Deze pagina bestaat niet (meer)'
-            : 'De pagina kon niet worden opgehaald. Plak anders de tekst.',
+            ? { nl: 'Deze pagina bestaat niet (meer)', en: 'This page doesn\'t exist (anymore)' }
+            : { nl: 'De pagina kon niet worden opgehaald. Plak anders de tekst.', en: 'The page could not be fetched. Paste the text instead.' },
       )
     }
     const type = res.headers.get('content-type') ?? ''
-    if (!/html|xml|text\/plain|json/i.test(type)) throw new ImportError('Dit is geen webpagina. Een foto? Kies dan "Bestaande foto".')
+    if (!/html|xml|text\/plain|json/i.test(type)) throw new ImportError({ nl: 'Dit is geen webpagina. Een foto? Kies dan "Bestaande foto".', en: 'This isn\'t a web page. A photo? Then choose "Existing photo".' })
 
     // Read up to MAX_BYTES, then decode in the page's own character set
     const reader = res.body!.getReader()
@@ -127,7 +133,7 @@ async function fetchPage(start: URL): Promise<{ url: URL; body: string; type: st
     }
     return { url, body, type }
   }
-  throw new ImportError('Te veel doorverwijzingen')
+  throw new ImportError({ nl: 'Te veel doorverwijzingen', en: 'Too many redirects' })
 }
 
 // --- Reading HTML ----------------------------------------------------------------
@@ -233,7 +239,7 @@ async function goodreadsShelf(url: URL): Promise<Source | null> {
   // Goodreads switched its feeds off (2026); without one, explain the export
   const { body } = await fetchPage(feed).catch(() => {
     throw new ImportError(
-      'Goodreads laat persoonlijke planken alleen zien aan wie is ingelogd. Exporteer je boeken op Goodreads (My Books → Import and export) en kies het bestand hier.',
+      { nl: 'Goodreads laat persoonlijke planken alleen zien aan wie is ingelogd. Exporteer je boeken op Goodreads (My Books → Import and export) en kies het bestand hier.', en: 'Goodreads only shows personal shelves to people who are logged in. Export your books on Goodreads (My Books → Import and export) and choose the file here.' },
     )
   })
   const reads: Read[] = []
@@ -245,7 +251,7 @@ async function goodreadsShelf(url: URL): Promise<Source | null> {
     if (isIsbn13(isbn)) isbns.push(isbn)
     else if (field('title')) reads.push({ title: field('title'), author: field('author_name'), confidence: 0.95 })
   }
-  if (!reads.length && !isbns.length) throw new ImportError('Deze Goodreads-plank is leeg of niet openbaar')
+  if (!reads.length && !isbns.length) throw new ImportError({ nl: 'Deze Goodreads-plank is leeg of niet openbaar', en: 'This Goodreads shelf is empty or not public' })
   const title = decodeEntities(/<channel>[\s\S]*?<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/.exec(body)?.[1] ?? '').trim()
   return { title: title || `Goodreads: ${shelf}`, reads, isbns: isbns.slice(0, MAX_ISBNS) }
 }
@@ -328,7 +334,7 @@ export function goodreadsCsv(text: string): Source | null {
         year: Number.isInteger(y) && y > 0 ? y : null,
       }
     })
-  if (!known.length) throw new ImportError('In deze Goodreads-export staan geen boeken')
+  if (!known.length) throw new ImportError({ nl: 'In deze Goodreads-export staan geen boeken', en: 'There are no books in this Goodreads export' })
   return { title: 'Goodreads', reads: [], isbns: [], known }
 }
 
@@ -403,7 +409,7 @@ export async function fromText(text: string, title: string | null = null): Promi
   const csv = goodreadsCsv(text)
   if (csv) return csv
   const clean = text.replace(/\s+\n/g, '\n').trim().slice(0, MAX_TEXT)
-  if (clean.length < 3) throw new ImportError('Plak een link of een stukje tekst')
+  if (clean.length < 3) throw new ImportError({ nl: 'Plak een link of een stukje tekst', en: 'Paste a link or a piece of text' })
   const isbns = findIsbns(clean)
   // Only ISBNs (a list typed or copied from a spreadsheet): nothing for Gemini to read
   const words = clean.replace(/(?:ISBN[-:\s]*)?[\dX][\dX\s-]{8,}[\dX]/gi, ' ').replace(/[^\p{L}]+/gu, '')
@@ -430,7 +436,7 @@ export function fromTitles(text: string): Source {
         : { title: line.replace(/^["“'‘]|["”'’]$/g, ''), author: '', confidence: 0.9 },
     )
   }
-  if (!reads.length && !isbns.length) throw new ImportError('Typ een titel per regel')
+  if (!reads.length && !isbns.length) throw new ImportError({ nl: 'Typ een titel per regel', en: 'Type one title per line' })
   return { title: null, reads: dedupeReads(reads).slice(0, 150), isbns }
 }
 
@@ -441,7 +447,7 @@ export async function fromUrl(url: URL): Promise<Source> {
   const page = await fetchPage(url)
   if (/(^|\.)goodreads\.com$/.test(page.url.hostname) && /sign_in|\/ap\/signin/.test(page.url.pathname)) {
     throw new ImportError(
-      'Deze Goodreads-pagina is alleen te zien als je bent ingelogd. Exporteer je boeken op Goodreads (My Books → Import and export) en kies het bestand hier.',
+      { nl: 'Deze Goodreads-pagina is alleen te zien als je bent ingelogd. Exporteer je boeken op Goodreads (My Books → Import and export) en kies het bestand hier.', en: 'This Goodreads page is only visible when you\'re logged in. Export your books on Goodreads (My Books → Import and export) and choose the file here.' },
     )
   }
   const isHtml = /html|xml/i.test(page.type)
@@ -455,7 +461,7 @@ export async function fromUrl(url: URL): Promise<Source> {
   // A page that already names its books (a shop, a review) needs no reading
   const reads = ld.length >= 3 || text.length < 40 ? ld : [...ld, ...(await readText(text))]
   if (!reads.length && !isbns.length && text.length < 200) {
-    throw new ImportError('Op deze pagina staat bijna geen tekst. Kopieer de tekst van het artikel en plak die hier.')
+    throw new ImportError({ nl: 'Op deze pagina staat bijna geen tekst. Kopieer de tekst van het artikel en plak die hier.', en: 'There\'s hardly any text on this page. Copy the text of the article and paste it here.' })
   }
   return { title: isHtml ? pageTitle(html) : null, url: page.url.href, reads: dedupeReads(reads), isbns }
 }
