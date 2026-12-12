@@ -2,7 +2,7 @@ import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchJson } from './http'
 import { workFacts } from './wikidata'
-import { resolveWork } from './works'
+import { olResolve } from './works'
 import { normalize } from './text'
 import type { BookDetails } from './types'
 
@@ -80,7 +80,7 @@ export async function getBookDetails(db: SupabaseClient, bookId: string): Promis
   const workId =
     book.openlibrary_work_id ??
     facts?.olWorkIds[0] ??
-    (await resolveWork(book.title, book.author ?? undefined))?.workId ??
+    (await olResolve(book.title, book.author ?? undefined))?.workId ??
     null
 
   const [nlWiki, ol, enWiki] = await Promise.all([

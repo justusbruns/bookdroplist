@@ -1,7 +1,8 @@
 import 'server-only'
 import { normalizeIsbn } from './isbn'
 import { DAY, fetchJson, withParams } from './http'
-import { normalize, repairTitle } from './text'
+import { normalize, repairTitle, sameTitle } from './text'
+import { googleBooks, googleQuery, inventaireIsbn, inventaireWorks } from './sources'
 import type { WorkCandidate } from './types'
 
 // Resolving books to Open Library works. A work is the book independent of
@@ -50,7 +51,7 @@ async function olSearch(params: Record<string, string>, limit: number): Promise<
  * with `q` matches edition titles in any language, so translations land on
  * the same work.
  */
-export async function resolveWork(title: string, author?: string): Promise<WorkCandidate | null> {
+export async function olResolve(title: string, author?: string): Promise<WorkCandidate | null> {
   const isbn = normalizeIsbn(title)
   if (isbn) {
     const [hit] = await olSearch({ isbn }, 1)
@@ -69,13 +70,69 @@ export async function resolveWork(title: string, author?: string): Promise<WorkC
   return hits.map((h, i) => ({ h, s: score(h, i) })).sort((a, b) => b.s - a.s)[0].h
 }
 
-/** Free search for the "add a missing book" box */
-export async function searchWorks(query: string, limit = 8): Promise<WorkCandidate[]> {
+/** The first candidate that is this book: same title, and same author when both are known */
+function sameBook(title: string, author: string | undefined, list: WorkCandidate[]): WorkCandidate | undefined {
+  const surname = author ? normalize(author).split(' ').pop() : undefined
+  return list.find(
+    (c) => sameTitle(c.title, title) && (!surname || !c.author || normalize(c.author).includes(surname)),
+  )
+}
+
+/**
+ * A book read from a photo. Open Library gives the work id that ties
+ * translations together; Google Books and Inventaire fill in a missing cover,
+ * or stand in when Open Library does not know the book at all.
+ */
+export async function resolveWork(title: string, author?: string): Promise<WorkCandidate | null> {
+  const [ol, google] = await Promise.all([olResolve(title, author), googleBooks(googleQuery(title, author), 3)])
+  if (ol?.coverUrl) return ol
+  const other = sameBook(ol?.title ?? title, author, google) ?? sameBook(ol?.title ?? title, author, await inventaireWorks([title, author].filter(Boolean).join(' '), 3))
+  if (!ol) return other ?? null
+  return { ...ol, coverUrl: other?.coverUrl ?? null }
+}
+
+/** Inventaire also returns popular works that merely share a word with the query */
+function titleInQuery(title: string, q: string): boolean {
+  const query = new Set(normalize(q).split(' '))
+  const words = normalize(title).split(' ').filter((w) => w.length > 2)
+  return words.length > 0 && words.filter((w) => query.has(w)).length / words.length >= 0.6
+}
+
+const bookKey = (w: WorkCandidate) => `${normalize(w.title)}|${normalize(w.author).split(' ').pop() ?? ''}`
+
+/**
+ * Free search for the "add a missing book" box: Open Library first, then what
+ * only Google Books knows; Inventaire when both find little.
+ */
+export async function searchWorks(query: string, limit = 10): Promise<WorkCandidate[]> {
   const q = query.trim()
   if (q.length < 2) return []
   const isbn = normalizeIsbn(q)
-  const hits = await olSearch(isbn ? { isbn } : { q }, limit)
-  return isbn ? hits : hits.map((h) => ({ ...h, title: repairTitle(h.title, q) }))
+  if (isbn) {
+    const work = await lookupIsbn(isbn)
+    return work ? [work] : []
+  }
+
+  // Inventaire is slower; asked at the same time, used when the others find little
+  const inv = inventaireWorks(q, 5)
+  const [ol, google] = await Promise.all([olSearch({ q }, 8), googleBooks(q, 8)])
+  const results: WorkCandidate[] = []
+  const add = (extra: WorkCandidate[]) => {
+    const byKey = new Map(results.map((r) => [bookKey(r), r]))
+    for (const e of extra) {
+      const known = byKey.get(bookKey(e))
+      if (known) known.coverUrl ??= e.coverUrl
+      else {
+        results.push(e)
+        byKey.set(bookKey(e), e)
+      }
+    }
+  }
+  // The same book twice (two Open Library works for one title) shows once
+  add(ol.map((h) => ({ ...h, title: repairTitle(h.title, q) })))
+  add(google)
+  if (results.length < 3) add((await inv).filter((w) => titleInQuery(w.title, q)))
+  return results.slice(0, limit)
 }
 
 interface OLEdition {
@@ -103,39 +160,21 @@ async function olEdition(isbn: string): Promise<WorkCandidate | null> {
   }
 }
 
-interface GoogleVolume {
-  volumeInfo?: { title?: string; authors?: string[]; publishedDate?: string; imageLinks?: { thumbnail?: string } }
-}
-
-/** Google Books: best coverage of Dutch ISBNs, but only with our own API key */
-async function googleBooks(isbn: string): Promise<WorkCandidate | null> {
-  const key = process.env.GOOGLE_BOOKS_API_KEY
-  if (!key) return null
-  const data = await fetchJson<{ items?: GoogleVolume[] }>(
-    withParams('https://www.googleapis.com/books/v1/volumes', { q: `isbn:${isbn}`, maxResults: '1', key }),
-  )
-  const v = data?.items?.[0]?.volumeInfo
-  if (!v?.title) return null
-  return {
-    workId: null,
-    title: v.title,
-    author: v.authors?.[0] ?? '',
-    coverUrl: v.imageLinks?.thumbnail?.replace(/^http:/, 'https:') ?? null,
-    year: yearIn(v.publishedDate),
-    isbn,
-  }
-}
-
 /**
  * A book from its ISBN (scanned barcode). The OL edition gives the title as
  * printed (a Dutch translation, say), the OL search hit gives the work; both
- * are asked at once. Google Books only when neither knows the ISBN. The cover
- * by ISBN is the fallback image.
+ * are asked at once, with Google Books for a missing cover or an ISBN Open
+ * Library does not know. Inventaire is the last resort; the Open Library
+ * cover by ISBN the fallback image.
  */
 export async function lookupIsbn(input: string): Promise<WorkCandidate | null> {
   const isbn = normalizeIsbn(input)
   if (!isbn) return null
-  const [edition, [hit]] = await Promise.all([olEdition(isbn), olSearch({ isbn }, 1)])
+  const [edition, [hit], [google]] = await Promise.all([
+    olEdition(isbn),
+    olSearch({ isbn }, 1),
+    googleBooks(`isbn:${isbn}`, 1),
+  ])
   const found: WorkCandidate | null = edition
     ? {
         ...edition,
@@ -146,6 +185,8 @@ export async function lookupIsbn(input: string): Promise<WorkCandidate | null> {
       }
     : hit
       ? { ...hit, isbn }
-      : await googleBooks(isbn)
-  return found && { ...found, coverUrl: found.coverUrl ?? coverByIsbn(isbn) }
+      : google
+        ? { ...google, isbn }
+        : await inventaireIsbn(isbn)
+  return found && { ...found, coverUrl: found.coverUrl ?? google?.coverUrl ?? coverByIsbn(isbn) }
 }

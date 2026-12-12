@@ -5,10 +5,11 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Camera, Library, LogIn, Search } from 'lucide-react'
 import { cn } from '@/lib/cn'
+import PhotoButton from './flow/PhotoButton'
 
 /**
  * Mobile menu: a floating pill within thumb reach. Search · new photo (filled,
- * in the middle) · my lists or sign in. Icons only; labels as aria-label.
+ * in the middle; opens the camera at once) · my lists or sign in. Icons only; labels as aria-label.
  */
 export default function MobileTabBar({ signedIn }: { signedIn: boolean }) {
   const pathname = usePathname()
@@ -24,6 +25,9 @@ export default function MobileTabBar({ signedIn }: { signedIn: boolean }) {
       active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
     )
 
+  const camera =
+    'grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-md transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
+
   return (
     <nav
       aria-label="Menu"
@@ -33,14 +37,15 @@ export default function MobileTabBar({ signedIn }: { signedIn: boolean }) {
       <Link href="/zoek" className={item(pathname.startsWith('/zoek'))} aria-label="Zoeken" title="Zoeken">
         <Search className="h-6 w-6" strokeWidth={1.6} />
       </Link>
-      <Link
-        href="/nieuw"
-        className="grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-md transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        aria-label="Foto maken"
-        title="Foto maken"
-      >
-        <Camera className="h-6 w-6" strokeWidth={2} />
-      </Link>
+      {signedIn ? (
+        <PhotoButton label="Foto maken" className={camera}>
+          <Camera className="h-6 w-6" strokeWidth={2} />
+        </PhotoButton>
+      ) : (
+        <Link href="/nieuw" className={camera} aria-label="Foto maken" title="Foto maken">
+          <Camera className="h-6 w-6" strokeWidth={2} />
+        </Link>
+      )}
       {signedIn ? (
         <Link href="/" className={item(pathname === '/')} aria-label="Mijn lijsten" title="Mijn lijsten">
           <Library className="h-6 w-6" strokeWidth={1.6} />

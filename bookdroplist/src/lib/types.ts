@@ -27,6 +27,9 @@ export interface RecognizedBook extends WorkCandidate {
   confidence: number
 }
 
+/** A line from /api/recognize: all reads first, then one per matched book */
+export type RecognizeEvent = { type: 'read'; books: RecognizedBook[] } | { type: 'match'; book: RecognizedBook }
+
 /** One book on a list, as the editor shows it */
 export interface EditorEntry {
   id: string

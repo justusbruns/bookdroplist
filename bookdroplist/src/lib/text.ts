@@ -8,6 +8,19 @@ export function normalize(s: string): string {
     .trim()
 }
 
+function words(s: string): string[] {
+  return normalize(s).split(' ').filter((w) => w.length > 2)
+}
+
+/** Roughly the same title (OCR noise, subtitles), not a translation */
+export function sameTitle(a: string, b: string): boolean {
+  const wa = words(a)
+  const wb = new Set(words(b))
+  if (wa.length === 0 || wb.size === 0) return a.trim().toLowerCase() === b.trim().toLowerCase()
+  const shared = wa.filter((w) => wb.has(w)).length
+  return shared / Math.min(wa.length, wb.size) >= 0.6
+}
+
 /** "1 boek", "3 boeken" */
 export function bookCount(n: number): string {
   return `${n} ${n === 1 ? 'boek' : 'boeken'}`

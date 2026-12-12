@@ -9,7 +9,8 @@ import type { IncomingRequest } from '@/lib/types'
 import BookCover from '../BookCover'
 import StatusBadge from '../StatusBadge'
 import RequestItem from '../RequestItem'
-import { LinkButton } from '../ui/Button'
+import { LinkButton, buttonClass } from '../ui/Button'
+import PhotoButton from '../flow/PhotoButton'
 
 /** The signed-in home page: requests for my books, then my lists */
 export default async function MyLists({ session }: { session: SessionData }) {
@@ -43,7 +44,7 @@ export default async function MyLists({ session }: { session: SessionData }) {
         <div className="card mx-auto max-w-md p-8 text-center">
           <p className="font-medium">Nog geen lijsten</p>
           <p className="mt-1 text-sm text-muted-foreground">Maak een foto van je boekenkast om te beginnen.</p>
-          <LinkButton href="/nieuw" size="lg" className="mt-5"><Camera /> Foto maken</LinkButton>
+          <PhotoButton className={buttonClass('default', 'lg', 'mt-5')}><Camera /> Foto maken</PhotoButton>
         </div>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
