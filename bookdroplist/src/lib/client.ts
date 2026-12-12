@@ -1,6 +1,6 @@
 // Browser-side calls to our own API. Errors carry the server's Dutch message.
 import { shrinkImage } from './shrinkImage'
-import type { RecognizedBook, WorkCandidate } from './types'
+import type { RecognizeEvent, RecognizedBook, WorkCandidate } from './types'
 
 /** Below this, a book read from a photo starts unticked */
 export const CONFIDENT = 0.6
@@ -29,14 +29,42 @@ export function errorText(err: unknown, fallback = 'Er ging iets mis'): string {
   return err instanceof Error && err.message ? err.message : fallback
 }
 
-/** Photos to a checklist: shrunk in the browser first, at most four */
-export async function recognizePhotos(files: FileList | File[]): Promise<RecognizedBook[]> {
+/**
+ * Photos to a checklist, shrunk in the browser first, at most four. onEvent
+ * sees the reads as soon as the photo is read and then each match; the
+ * promise ends with every book matched, each work once.
+ */
+export async function recognizePhotos(
+  files: FileList | File[],
+  onEvent?: (event: RecognizeEvent) => void,
+): Promise<RecognizedBook[]> {
   const form = new FormData()
   for (const f of Array.from(files).slice(0, 4)) form.append('image', await shrinkImage(f), 'foto.jpg')
   const res = await fetch('/api/recognize', { method: 'POST', body: form })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error || 'Het lezen van de foto lukte niet')
-  return data.books ?? []
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => ({}))
+    throw new Error(data.error || 'Het lezen van de foto lukte niet')
+  }
+
+  const books = new Map<string, RecognizedBook>()
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    buffer += value ?? ''
+    const lines = done ? [buffer] : buffer.split('\n')
+    buffer = done ? '' : lines.pop()!
+    for (const line of lines) {
+      if (!line.trim()) continue
+      const event = JSON.parse(line) as RecognizeEvent
+      if (event.type === 'read') event.books.forEach((b) => books.set(b.key, b))
+      else books.set(event.book.key, event.book)
+      onEvent?.(event)
+    }
+    if (done) break
+  }
+  const works = new Set<string>()
+  return [...books.values()].filter((b) => !b.workId || (!works.has(b.workId) && !!works.add(b.workId)))
 }
 
 /** A scanned ISBN to a book; null when unknown or offline */

@@ -1,25 +1,40 @@
 'use client'
 
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Camera, Check, ImagePlus, Loader2, PenLine, ScanBarcode } from 'lucide-react'
 import BarcodeScanner, { type ScanResult } from './BarcodeScanner'
 import Checklist, { type ChecklistItem } from './Checklist'
+import ReplaceBook from './ReplaceBook'
 import { Button } from '../ui/Button'
 import Alert from '../ui/Alert'
 import BookSearch from '../BookSearch'
 import StatusPicker from '../StatusPicker'
 import { api, CONFIDENT, errorText, findIsbn, recognizePhotos } from '@/lib/client'
+import { onPendingPhotos, takePendingPhotos } from '@/lib/pendingPhotos'
 import { bookCount } from '@/lib/text'
 import type { Status } from '@/lib/status'
-import type { WorkCandidate } from '@/lib/types'
+import type { RecognizedBook, WorkCandidate } from '@/lib/types'
 
 type Step = 'pick' | 'reading' | 'review' | 'saving'
 
-/** Add items that are not on the checklist yet */
+/** Add items that are not on the checklist yet: same key, or the same work */
 function merge(prev: ChecklistItem[], add: ChecklistItem[]): ChecklistItem[] {
   const keys = new Set(prev.map((p) => p.key))
-  return [...prev, ...add.filter((a) => !keys.has(a.key))]
+  const works = new Set(prev.flatMap((p) => (p.workId ? [p.workId] : [])))
+  return [...prev, ...add.filter((a) => !keys.has(a.key) && !(a.workId && works.has(a.workId)))]
+}
+
+/** A matched book fills in its row, unless that work is on the list already */
+function applyMatch(prev: ChecklistItem[], book: RecognizedBook): ChecklistItem[] {
+  if (book.workId && prev.some((p) => p.key !== book.key && p.workId === book.workId)) {
+    return prev.filter((p) => p.key !== book.key)
+  }
+  return prev.map((p) =>
+    p.key === book.key
+      ? { ...p, ...book, pending: false, checked: p.touched ? p.checked : book.confidence >= CONFIDENT }
+      : p,
+  )
 }
 
 /**
@@ -37,6 +52,9 @@ export default function ScanFlow() {
   const [preview, setPreview] = useState<string | null>(null)
   const [scanning, setScanning] = useState(false)
   const [unknownIsbns, setUnknownIsbns] = useState<string[]>([])
+  const [editing, setEditing] = useState<string | null>(null)
+  // Reading a further photo while the checklist is on screen
+  const [readingMore, setReadingMore] = useState(false)
 
   // A scanned ISBN: look it up and put it ticked on the checklist
   const onCode = useCallback(async (isbn: string): Promise<ScanResult> => {
@@ -49,24 +67,58 @@ export default function ScanFlow() {
     return { isbn, title: work.title }
   }, [])
 
-  async function read(files: FileList | null) {
+  // The checklist appears as soon as the spines are read; matches fill it in
+  const read = useCallback(async (files: FileList | File[] | null) => {
     if (!files?.length) return
     setError(null)
-    setStep('reading')
+    setStep((s) => (s === 'review' ? s : 'reading'))
     setPreview(URL.createObjectURL(files[0]))
+    setReadingMore(true)
     try {
-      const books = await recognizePhotos(files)
-      setItems((prev) => merge(prev, books.map((b) => ({ ...b, checked: b.confidence >= CONFIDENT }))))
+      await recognizePhotos(files, (event) => {
+        if (event.type === 'read') {
+          setItems((prev) =>
+            merge(prev, event.books.map((b) => ({ ...b, pending: true, checked: b.confidence >= CONFIDENT }))),
+          )
+          setStep('review')
+          setReadingMore(false)
+        } else {
+          setItems((prev) => applyMatch(prev, event.book))
+        }
+      })
       setStep('review')
     } catch (err) {
       setError(errorText(err))
-      setStep(items.length ? 'review' : 'pick')
+      setStep((s) => (s === 'reading' ? 'pick' : s))
+    } finally {
+      setReadingMore(false)
     }
-  }
+  }, [])
+
+  // A photo taken with the camera button in the menu
+  useEffect(() => {
+    const pickUp = () => {
+      const files = takePendingPhotos()
+      if (files) read(files)
+    }
+    pickUp()
+    return onPendingPhotos(pickUp)
+  }, [read])
 
   function addManual(w: WorkCandidate) {
     setItems((prev) => merge(prev, [{ ...w, key: w.workId ?? `m:${w.title.toLowerCase()}`, confidence: 1, checked: true }]))
     setStep('review')
+  }
+
+  const editItem = items.find((i) => i.key === editing)
+
+  function replace(key: string, w: WorkCandidate) {
+    setItems((prev) =>
+      prev
+        .filter((p) => p.key === key || !(w.workId && p.workId === w.workId))
+        .map((p) => (p.key === key ? { ...p, ...w, confidence: 1, checked: true, touched: true, pending: false } : p)),
+    )
+    setEditing(null)
   }
 
   async function save() {
@@ -102,6 +154,17 @@ export default function ScanFlow() {
             setScanning(false)
             setStep('review')
           }}
+        />
+      )}
+      {editItem && (
+        <ReplaceBook
+          item={editItem}
+          onReplace={(w) => replace(editItem.key, w)}
+          onRemove={() => {
+            setItems((prev) => prev.filter((p) => p.key !== editItem.key))
+            setEditing(null)
+          }}
+          onClose={() => setEditing(null)}
         />
       )}
     </>
@@ -144,12 +207,13 @@ export default function ScanFlow() {
         )}
         <Loader2 className="mx-auto size-8 animate-spin text-primary" />
         <p className="mt-4 font-medium">Ruggen lezen…</p>
-        <p className="mt-1 text-sm text-muted-foreground">Dit duurt meestal 10 tot 20 seconden.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Meestal binnen 10 seconden. Je kunt het lijstje alvast nakijken terwijl we de omslagen zoeken.</p>
       </div>
     )
   }
 
   const checked = items.filter((i) => i.checked).length
+  const matching = items.filter((i) => i.pending).length
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -157,35 +221,53 @@ export default function ScanFlow() {
       <button
         type="button"
         onClick={() => {
+          if (items.length && !confirm('Alles wissen en opnieuw beginnen?')) return
           setItems([])
           setStep('pick')
         }}
-        className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        className="-ml-2 mb-2 inline-flex h-11 items-center gap-1 px-2 text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="size-4" /> Opnieuw
+        <ArrowLeft className="size-4" /> Begin opnieuw
       </button>
       <h1 className="page-title">{items.length ? `${bookCount(items.length)} gevonden` : 'Boeken toevoegen'}</h1>
-      <p className="page-subtitle">Vink uit wat niet klopt. Grijze boeken lazen we niet zeker.</p>
+      <p className="page-subtitle">
+        {matching > 0 ? (
+          <><Loader2 className="mr-1 inline size-4 animate-spin" /> Omslagen zoeken… Vink alvast uit wat niet klopt.</>
+        ) : items.length ? (
+          'Vink uit wat niet klopt. Verkeerd boek? Tik op het potlood.'
+        ) : (
+          'Zoek op titel, schrijver of ISBN, of scan de barcodes.'
+        )}
+      </p>
 
       {items.length > 0 && (
         <Checklist
           items={items}
-          onToggle={(key) => setItems((prev) => prev.map((p) => (p.key === key ? { ...p, checked: !p.checked } : p)))}
-          onRemove={(key) => setItems((prev) => prev.filter((p) => p.key !== key))}
+          onToggle={(key) =>
+            setItems((prev) => prev.map((p) => (p.key === key ? { ...p, checked: !p.checked, touched: true } : p)))
+          }
+          onEdit={setEditing}
         />
       )}
 
-      <div className="mt-4">
+      {readingMore && (
+        <p className="mt-3 flex items-center gap-2 rounded-md bg-muted px-3 py-3 text-sm">
+          <Loader2 className="size-4 animate-spin text-primary" /> Nieuwe foto lezen…
+        </p>
+      )}
+
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <Button variant="outline" size="lg" onClick={() => cameraInput.current?.click()} disabled={readingMore}>
+          <Camera /> Nog een foto
+        </Button>
+        <Button variant="outline" size="lg" onClick={() => setScanning(true)}>
+          <ScanBarcode /> Barcodes
+        </Button>
+      </div>
+
+      <div className="mt-6">
         <p className="mb-2 text-sm font-medium">Mist er een boek?</p>
         <BookSearch onPick={addManual} autoFocus={items.length === 0} />
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-          <button type="button" onClick={() => libraryInput.current?.click()} className="text-sm text-primary hover:underline">
-            <ImagePlus className="mr-1 inline size-3.5" /> Nog een foto toevoegen
-          </button>
-          <button type="button" onClick={() => setScanning(true)} className="text-sm text-primary hover:underline">
-            <ScanBarcode className="mr-1 inline size-3.5" /> Barcodes scannen
-          </button>
-        </div>
         {unknownIsbns.length > 0 && (
           <p className="mt-3 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
             Niet gevonden: {unknownIsbns.join(', ')}. Typ de titel hierboven om ze toe te voegen.

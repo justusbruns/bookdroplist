@@ -1,7 +1,7 @@
 import Logo from '@/components/Logo'
 import { Camera, ListChecks, Share2 } from 'lucide-react'
 import { getSession } from '@/lib/session'
-import ScanFlow from '@/components/flow/ScanFlow'
+import MyLists from '@/components/lists/MyLists'
 import LoginForm from '@/components/LoginForm'
 import { LinkButton } from '@/components/ui/Button'
 
@@ -14,13 +14,7 @@ const STEPS = [
 export default async function Home() {
   const session = await getSession()
 
-  if (session) {
-    return (
-      <main className="page-main">
-        <ScanFlow />
-      </main>
-    )
-  }
+  if (session) return <MyLists session={session} />
 
   return (
     <main className="page-main">

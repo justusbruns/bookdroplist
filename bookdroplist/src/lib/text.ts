@@ -8,7 +8,41 @@ export function normalize(s: string): string {
     .trim()
 }
 
+function words(s: string): string[] {
+  return normalize(s).split(' ').filter((w) => w.length > 2)
+}
+
+/** Roughly the same title (OCR noise, subtitles), not a translation */
+export function sameTitle(a: string, b: string): boolean {
+  const wa = words(a)
+  const wb = new Set(words(b))
+  if (wa.length === 0 || wb.size === 0) return a.trim().toLowerCase() === b.trim().toLowerCase()
+  const shared = wa.filter((w) => wb.has(w)).length
+  return shared / Math.min(wa.length, wb.size) >= 0.6
+}
+
 /** "1 boek", "3 boeken" */
 export function bookCount(n: number): string {
   return `${n} ${n === 1 ? 'boek' : 'boeken'}`
+}
+
+const LOST_CHAR = /(?<=\p{L})\?(?=\p{L}|\s\p{L})/u
+
+/**
+ * Open Library has titles where a character was lost in an import and became
+ * "?" ("Gro?mutters"). When a title we read or typed fits the gaps, take the
+ * missing letters from it; otherwise the title stays as it is.
+ */
+export function repairTitle(title: string, ...hints: (string | null | undefined)[]): string {
+  if (!LOST_CHAR.test(title)) return title
+  const parts = title.split(new RegExp(LOST_CHAR, 'gu'))
+  const pattern = new RegExp(
+    `^${parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(\\p{L}{1,2})')}$`,
+    'iu',
+  )
+  for (const hint of hints) {
+    const m = hint?.trim().match(pattern)
+    if (m) return parts.reduce((out, p, i) => out + (i ? m[i] : '') + p, '')
+  }
+  return title
 }

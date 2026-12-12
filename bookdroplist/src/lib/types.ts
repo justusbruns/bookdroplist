@@ -27,6 +27,9 @@ export interface RecognizedBook extends WorkCandidate {
   confidence: number
 }
 
+/** A line from /api/recognize: all reads first, then one per matched book */
+export type RecognizeEvent = { type: 'read'; books: RecognizedBook[] } | { type: 'match'; book: RecognizedBook }
+
 /** One book on a list, as the editor shows it */
 export interface EditorEntry {
   id: string
@@ -66,4 +69,15 @@ export interface IncomingRequest {
   list_name: string
   book_title: string
   status: string
+}
+
+/** Extra information shown when a book is opened */
+export interface BookDetails {
+  blurb: { text: string; source: string | null; url: string | null } | null
+  /** From Wikidata, in Dutch where possible */
+  genres: string[]
+  /** From Open Library (English), only when there is no genre */
+  subjects: string[]
+  publisher: string | null
+  openLibraryUrl: string | null
 }

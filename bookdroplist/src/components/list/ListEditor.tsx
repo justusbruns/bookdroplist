@@ -76,7 +76,7 @@ export default function ListEditor({ list, entries: initial }: { list: EditorLis
     if (!confirm('Deze lijst definitief verwijderen?')) return
     try {
       await api(`/api/lists/${list.slug}`, { method: 'DELETE' })
-      router.push('/mijn')
+      router.push('/')
       router.refresh()
     } catch (err) {
       setError(errorText(err))

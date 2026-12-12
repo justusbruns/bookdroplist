@@ -142,3 +142,32 @@ export async function findWikidataWork(title: string, author?: string | null): P
     year: Number.isFinite(year) ? year : null,
   }
 }
+
+export interface WorkFacts {
+  /** Genres in Dutch where Wikidata has a Dutch label, else English */
+  genres: string[]
+  /** Open Library work ids Wikidata maps to this work */
+  olWorkIds: string[]
+  /** Article titles on the Dutch and English Wikipedia */
+  wikipedia: { nl?: string; en?: string }
+}
+
+/** Genre and links for a work we already matched to Wikidata */
+export async function workFacts(qid: string): Promise<WorkFacts | null> {
+  const uri = `wd:${qid}`
+  const work = (await entities([uri], 'claims|sitelinks'))[uri] as
+    | (Entity & { sitelinks?: Record<string, { title: string }> })
+    | undefined
+  if (!work) return null
+  const genreUris = (work.claims?.['wdt:P136'] ?? []).slice(0, 4)
+  const genreLabels = await entities(genreUris, 'labels')
+  return {
+    genres: genreUris.flatMap((u) => {
+      const l = genreLabels[u]?.labels
+      const label = l?.nl ?? l?.en
+      return label ? [label] : []
+    }),
+    olWorkIds: (work.claims?.['wdt:P648'] ?? []).filter((id) => /^OL\d+W$/.test(id)),
+    wikipedia: { nl: work.sitelinks?.nlwiki?.title, en: work.sitelinks?.enwiki?.title },
+  }
+}

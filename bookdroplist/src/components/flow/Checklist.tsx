@@ -1,6 +1,6 @@
 'use client'
 
-import { X } from 'lucide-react'
+import { Pencil } from 'lucide-react'
 import BookCover from '../BookCover'
 import { CONFIDENT } from '@/lib/client'
 import { cn } from '@/lib/cn'
@@ -9,54 +9,64 @@ import type { WorkCandidate } from '@/lib/types'
 export interface ChecklistItem extends WorkCandidate {
   key: string
   readTitle?: string
+  readAuthor?: string
   confidence: number
   checked: boolean
+  /** Read from the photo, still being matched to a book */
+  pending?: boolean
+  /** Ticked or unticked by hand: a late match leaves it alone */
+  touched?: boolean
 }
 
-/** Recognised and added books, to tick off before the list is made */
+/**
+ * Recognised and added books, to tick off before the list is made. The whole
+ * row toggles; the pencil is for the wrong book.
+ */
 export default function Checklist({
   items,
   onToggle,
-  onRemove,
+  onEdit,
 }: {
   items: ChecklistItem[]
   onToggle: (key: string) => void
-  onRemove: (key: string) => void
+  onEdit: (key: string) => void
 }) {
   return (
     <ul className="mt-6 divide-y rounded-lg border bg-card">
       {items.map((item) => (
-        <li key={item.key}>
-          <label className={cn('flex cursor-pointer items-center gap-3 px-3 py-2.5', !item.checked && 'opacity-50')}>
+        <li key={item.key} className="flex items-center">
+          <label className={cn('flex min-h-16 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 pl-3', !item.checked && 'opacity-50')}>
             <input
               type="checkbox"
               checked={item.checked}
               onChange={() => onToggle(item.key)}
               className="size-5 shrink-0 accent-primary"
             />
-            <BookCover title={item.title} author={item.author} coverUrl={item.coverUrl} flat className="w-10 shrink-0" />
+            {item.pending ? (
+              <div className="aspect-[2/3] w-10 shrink-0 animate-pulse rounded-[2px_4px_4px_2px] bg-muted" />
+            ) : (
+              <BookCover title={item.title} author={item.author} coverUrl={item.coverUrl} flat className="w-10 shrink-0" />
+            )}
             <span className="min-w-0 flex-1">
-              <span className="line-clamp-1 font-medium">{item.title}</span>
+              <span className="line-clamp-2 font-medium leading-snug">{item.title}</span>
               <span className="line-clamp-1 text-sm text-muted-foreground">
-                {item.author || 'Schrijver onbekend'}
-                {item.confidence < CONFIDENT && <span className="ml-2 text-xs text-warning">niet zeker</span>}
+                {item.author || (item.pending ? '' : 'Schrijver onbekend')}
+                {!item.pending && item.confidence < CONFIDENT && <span className="ml-2 text-xs text-warning">niet zeker</span>}
               </span>
-              {item.readTitle && item.readTitle.toLowerCase() !== item.title.toLowerCase() && (
+              {item.readTitle && !item.pending && item.readTitle.toLowerCase() !== item.title.toLowerCase() && (
                 <span className="line-clamp-1 text-xs text-muted-foreground">Gelezen: {item.readTitle}</span>
               )}
             </span>
-            <button
-              type="button"
-              aria-label={`Verwijder ${item.title}`}
-              onClick={(e) => {
-                e.preventDefault()
-                onRemove(item.key)
-              }}
-              className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <X className="size-4" />
-            </button>
           </label>
+          <button
+            type="button"
+            aria-label={`Ander boek kiezen voor ${item.title}`}
+            title="Ander boek kiezen"
+            onClick={() => onEdit(item.key)}
+            className="grid size-12 shrink-0 place-items-center text-muted-foreground hover:text-foreground active:bg-muted"
+          >
+            <Pencil className="size-4" />
+          </button>
         </li>
       ))}
     </ul>

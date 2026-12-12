@@ -81,13 +81,15 @@ export default async function ListPage({ params, searchParams }: Props) {
         </div>
       </header>
 
-      {list.entries.length === 0 ? (
+      {list.entries.length === 0 && !list.canEdit ? (
         <div className="card p-10 text-center text-muted-foreground">Deze lijst is nog leeg.</div>
       ) : (
         <ListBooks
+          slug={list.slug}
           entries={list.entries}
           defaultStatus={list.defaultStatus}
           isOwner={list.isOwner}
+          canAdd={list.canEdit}
           signedIn={!!session}
           loginPath={`/inloggen?next=${encodeURIComponent(path)}`}
         />
