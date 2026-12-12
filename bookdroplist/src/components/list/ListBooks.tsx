@@ -7,10 +7,12 @@ import QuickAdd from './QuickAdd'
 
 export interface BookItem {
   id: string
+  bookId: string
   title: string
   author: string
   coverUrl: string | null
   year: number | null
+  publisher: string | null
   addedAt: string
   addedBy: { name: string; handle: string | null } | null
   source: { url: string; title: string | null } | null

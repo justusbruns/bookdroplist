@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ExternalLink, Loader2, Trash2 } from 'lucide-react'
@@ -17,6 +17,8 @@ export default function BookSheet({ entry, canRemove, onClose }: { entry: BookIt
   const router = useRouter()
   const [removing, setRemoving] = useState<'ask' | 'busy' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const about = useAbout(entry.bookId)
+  const [more, setMore] = useState(false)
 
   async function remove() {
     setRemoving('busy')
@@ -38,9 +40,37 @@ export default function BookSheet({ entry, canRemove, onClose }: { entry: BookIt
         <div className="min-w-0 pt-1">
           <h2 className="font-serif text-xl font-semibold leading-tight">{entry.title}</h2>
           {entry.author && <p className="mt-1 text-sm text-muted-foreground">{entry.author}</p>}
-          {entry.year && <p className="mt-1 text-sm text-muted-foreground">{entry.year}</p>}
+          {(entry.year || entry.publisher) && (
+            <p className="mt-1 text-sm text-muted-foreground">{[entry.year, entry.publisher].filter(Boolean).join(' · ')}</p>
+          )}
         </div>
       </div>
+
+      {about === 'loading' ? (
+        <div className="mt-5 space-y-2" aria-label="Beschrijving laden">
+          {[100, 92, 80].map((w) => (
+            <div key={w} className="h-3 animate-pulse rounded bg-muted" style={{ width: `${w}%` }} />
+          ))}
+        </div>
+      ) : (
+        about && (
+          <div className="mt-5">
+            <p className={`whitespace-pre-line text-sm leading-relaxed ${more ? '' : 'line-clamp-5'}`}>{about.text}</p>
+            <div className="mt-1.5 flex items-center gap-3 text-xs text-muted-foreground">
+              {about.text.length > 280 && (
+                <button type="button" onClick={() => setMore(!more)} className="font-medium text-primary hover:underline">
+                  {more ? 'Minder' : 'Lees meer'}
+                </button>
+              )}
+              {about.source && (
+                <a href={about.source.url} target="_blank" rel="noopener noreferrer" className="hover:text-primary hover:underline">
+                  Bron: {about.source.name}
+                </a>
+              )}
+            </div>
+          </div>
+        )
+      )}
 
       <div className="mt-5 space-y-1.5 border-t pt-4 text-sm text-muted-foreground">
         <p>
@@ -100,4 +130,25 @@ export default function BookSheet({ entry, canRemove, onClose }: { entry: BookIt
       )}
     </Sheet>
   )
+}
+
+interface About {
+  text: string
+  source: { name: string; url: string } | null
+}
+
+/** The book's description, fetched when the sheet opens; null when there is none */
+function useAbout(bookId: string): About | null | 'loading' {
+  const [state, setState] = useState<{ id: string; about: About | null } | null>(null)
+  useEffect(() => {
+    let live = true
+    fetch(`/api/books/${bookId}/about`)
+      .then((r) => (r.ok ? r.json() : { about: null }))
+      .catch(() => ({ about: null }))
+      .then((d: { about: About | null }) => live && setState({ id: bookId, about: d.about }))
+    return () => {
+      live = false
+    }
+  }, [bookId])
+  return state?.id === bookId ? state.about : 'loading'
 }

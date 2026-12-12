@@ -8,7 +8,7 @@ import { timeAgo } from '@/lib/time'
 /** A list as a card: a row of covers, name, short description and count */
 export default function ListCard({ list: l, mine = false }: { list: ListSummary; mine?: boolean }) {
   return (
-    <Link href={`/l/${l.slug}`} className="card group block p-4 transition-shadow hover:shadow-md">
+    <div className="card group relative p-4 transition-shadow focus-within:shadow-md hover:shadow-md">
       <div className="flex h-24 items-end gap-2 overflow-hidden">
         {l.covers.length ? (
           l.covers.map((c, i) => <BookCover key={i} title={c.title} coverUrl={c.coverUrl} flat className="w-14 shrink-0" />)
@@ -16,8 +16,24 @@ export default function ListCard({ list: l, mine = false }: { list: ListSummary;
           <span className="text-sm text-muted-foreground">Nog leeg</span>
         )}
       </div>
-      <h2 className="mt-4 line-clamp-1 font-serif text-lg font-semibold group-hover:text-primary">{l.title}</h2>
-      {l.owner && <p className="text-xs text-muted-foreground">van {l.owner.name}</p>}
+      <h2 className="mt-4 line-clamp-1 font-serif text-lg font-semibold group-hover:text-primary">
+        {/* Stretched over the whole card, so the owner's name can link elsewhere */}
+        <Link href={`/l/${l.slug}`} className="outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:ring-2 focus-visible:after:ring-ring">
+          {l.title}
+        </Link>
+      </h2>
+      {l.owner && (
+        <p className="text-xs text-muted-foreground">
+          van{' '}
+          {l.owner.handle ? (
+            <Link href={`/${l.owner.handle}`} className="relative z-10 font-medium hover:text-primary hover:underline">
+              {l.owner.name}
+            </Link>
+          ) : (
+            l.owner.name
+          )}
+        </p>
+      )}
       {l.description && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{l.description}</p>}
       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span>{bookCount(l.bookCount)}</span>
@@ -40,6 +56,6 @@ export default function ListCard({ list: l, mine = false }: { list: ListSummary;
         )}
       </div>
       {l.updatedAt && <p className="mt-2 text-xs text-muted-foreground">Bijgewerkt {timeAgo(l.updatedAt)}</p>}
-    </Link>
+    </div>
   )
 }
