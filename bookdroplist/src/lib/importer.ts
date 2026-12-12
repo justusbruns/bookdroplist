@@ -28,6 +28,8 @@ export interface KnownBook {
 export interface Source {
   /** A name for the list: the page's title */
   title: string | null
+  /** The page itself, after redirects; null for pasted text */
+  url?: string | null
   /** Books named in the page or text, to be matched */
   reads: Read[]
   /** ISBN-13s on the page (links to shops, the text itself) */
@@ -414,7 +416,7 @@ export async function fromText(text: string, title: string | null = null): Promi
 
 export async function fromUrl(url: URL): Promise<Source> {
   const special = (await goodreadsShelf(url)) ?? (await openLibraryList(url))
-  if (special) return { ...special, reads: dedupeReads(special.reads) }
+  if (special) return { ...special, url: url.href, reads: dedupeReads(special.reads) }
 
   const page = await fetchPage(url)
   if (/(^|\.)goodreads\.com$/.test(page.url.hostname) && /sign_in|\/ap\/signin/.test(page.url.pathname)) {
@@ -435,5 +437,5 @@ export async function fromUrl(url: URL): Promise<Source> {
   if (!reads.length && !isbns.length && text.length < 200) {
     throw new ImportError('Op deze pagina staat bijna geen tekst. Kopieer de tekst van het artikel en plak die hier.')
   }
-  return { title: isHtml ? pageTitle(html) : null, reads: dedupeReads(reads), isbns }
+  return { title: isHtml ? pageTitle(html) : null, url: page.url.href, reads: dedupeReads(reads), isbns }
 }

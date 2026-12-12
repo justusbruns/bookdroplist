@@ -91,7 +91,7 @@ export const POST = handle(async (request: NextRequest) => {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (event: RecognizeEvent) => controller.enqueue(encoder.encode(JSON.stringify(event) + '\n'))
-      send({ type: 'source', title: source.title })
+      send({ type: 'source', title: source.title, url: source.url ?? null })
       send({ type: 'read', books: [...known, ...byIsbn, ...reads.map(({ r, key }) => unmatched(r, key))] })
       // Complete books need no match; this marks them done on the checklist
       known.forEach((book) => send({ type: 'match', book }))

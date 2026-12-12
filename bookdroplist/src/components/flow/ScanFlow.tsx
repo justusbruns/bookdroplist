@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowLeft, Check, ChevronDown, Loader2, PenLine } from 'lucide-react'
+import { ArrowLeft, Check, ChevronDown, Globe, Loader2, PenLine, X } from 'lucide-react'
 import CameraScanner, { type ScanResult } from './CameraScanner'
 import LinkSheet from './LinkSheet'
 import { ADD_WAYS, type AddWay } from './addOptions'
@@ -97,6 +97,8 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
   const [step, setStep] = useState<Step>('pick')
   const [items, setItems] = useState<ChecklistItem[]>([])
   const [title, setTitle] = useState('')
+  // The web page the books came from, kept with a new list
+  const [source, setSource] = useState<{ url: string; title: string | null } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [camera, setCamera] = useState<'shelf' | 'codes' | null>(null)
@@ -127,8 +129,9 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
       try {
         await go((event) => {
           if (event.type === 'source') {
-            const name = event.title
+            const { title: name, url } = event
             if (name) setTitle((t) => t || name)
+            if (url) setSource((s) => s ?? { url, title: name })
           } else if (event.type === 'read') {
             count = event.books.length
             setItems((prev) =>
@@ -232,7 +235,7 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
         slug = (
           await api<{ slug: string }>('/api/lists', {
             method: 'POST',
-            body: { title: title.trim() || undefined, books: chunks.shift() },
+            body: { title: title.trim() || undefined, books: chunks.shift(), source },
           })
         ).slug
       }
@@ -376,6 +379,8 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
         onClick={() => {
           if (items.length && !confirm('Alles wissen en opnieuw beginnen?')) return
           setItems([])
+          setSource(null)
+          setTitle('')
           setStep('pick')
         }}
         className="-ml-2 mb-2 inline-flex h-11 items-center gap-1 px-2 text-sm text-muted-foreground hover:text-foreground"
@@ -450,6 +455,21 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
           <div>
             <label htmlFor="list-title" className="section-title block">Naam van de nieuwe lijst</label>
             <input id="list-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Mijn boeken" className="input mt-2" maxLength={120} />
+            {source && (
+              <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+                <Globe className="size-4 shrink-0" />
+                <span className="min-w-0 truncate">Bron: {new URL(source.url).hostname.replace(/^www\./, '')}</span>
+                <button
+                  type="button"
+                  onClick={() => setSource(null)}
+                  aria-label="Bron niet bewaren"
+                  title="Bron niet bewaren"
+                  className="grid size-8 shrink-0 place-items-center rounded hover:bg-muted hover:text-foreground"
+                >
+                  <X className="size-4" />
+                </button>
+              </p>
+            )}
           </div>
         )}
       </section>
