@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { handle, HttpError } from '@/lib/api'
 import { lookupIsbn } from '@/lib/works'
 import { normalizeIsbn } from '@/lib/isbn'
 
-// A scanned barcode to a book
-export async function GET(_request: NextRequest, { params }: { params: Promise<{ isbn: string }> }) {
-  const { isbn: raw } = await params
-  const isbn = normalizeIsbn(raw)
-  if (!isbn) return NextResponse.json({ error: 'Geen geldig ISBN' }, { status: 400 })
+// A scanned barcode to a book. Unknown ISBNs are cached for less long: they
+// may still turn up in Open Library.
+export const GET = handle(async (_request: NextRequest, { params }: { params: Promise<{ isbn: string }> }) => {
+  const isbn = normalizeIsbn((await params).isbn)
+  if (!isbn) throw new HttpError(400, 'Geen geldig ISBN')
   const work = await lookupIsbn(isbn)
-  if (!work) return NextResponse.json({ isbn, work: null }, { headers: { 'Cache-Control': 'public, s-maxage=3600' } })
-  return NextResponse.json({ isbn, work }, { headers: { 'Cache-Control': 'public, s-maxage=86400' } })
-}
+  return NextResponse.json(
+    { isbn, work },
+    { headers: { 'Cache-Control': `public, s-maxage=${work ? 86400 : 3600}` } },
+  )
+})

@@ -30,13 +30,3 @@ export const getSession = cache(async function getSession(): Promise<SessionData
     return null
   }
 })
-
-export async function requireAuth(): Promise<SessionData> {
-  const session = await getSession()
-
-  if (!session) {
-    throw new Error('Authentication required')
-  }
-
-  return session
-}

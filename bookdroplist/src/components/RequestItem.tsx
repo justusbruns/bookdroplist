@@ -3,30 +3,24 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { Check, Mail } from 'lucide-react'
-import { Button } from './ui/Button'
+import { Button, buttonClass } from './ui/Button'
 import StatusBadge from './StatusBadge'
+import { api } from '@/lib/client'
 import { isStatus } from '@/lib/status'
 import { timeAgo } from '@/lib/time'
-
-export interface IncomingRequest {
-  id: string
-  message: string
-  created_at: string
-  handled_at: string | null
-  requester_email: string
-  list_slug: string
-  list_name: string
-  book_title: string
-  status: string
-}
+import type { IncomingRequest } from '@/lib/types'
 
 export default function RequestItem({ r }: { r: IncomingRequest }) {
   const [handled, setHandled] = useState(!!r.handled_at)
   const subject = `Over "${r.book_title}" (Leesplank)`
 
   async function markHandled() {
-    const res = await fetch(`/api/requests/${r.id}`, { method: 'PATCH' })
-    if (res.ok) setHandled(true)
+    try {
+      await api(`/api/requests/${r.id}`, { method: 'PATCH' })
+      setHandled(true)
+    } catch {
+      /* stays open; the button can be pressed again */
+    }
   }
 
   return (
@@ -47,9 +41,9 @@ export default function RequestItem({ r }: { r: IncomingRequest }) {
         <div className="flex shrink-0 gap-2">
           <a
             href={`mailto:${r.requester_email}?subject=${encodeURIComponent(subject)}`}
-            className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary-strong"
+            className={buttonClass('default', 'sm')}
           >
-            <Mail className="size-4" /> Antwoord
+            <Mail /> Antwoord
           </a>
           {!handled && (
             <Button variant="outline" size="sm" onClick={markHandled}>

@@ -1,13 +1,15 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { Camera, MapPin, Users } from 'lucide-react'
-import { createSupabaseServerClient } from '@/lib/supabase'
+import { db } from '@/lib/api'
 import { getSession } from '@/lib/session'
 import { getMyLists } from '@/lib/lists'
+import { bookCount } from '@/lib/text'
 import { timeAgo } from '@/lib/time'
+import type { IncomingRequest } from '@/lib/types'
 import BookCover from '@/components/BookCover'
 import StatusBadge from '@/components/StatusBadge'
-import RequestItem, { type IncomingRequest } from '@/components/RequestItem'
+import RequestItem from '@/components/RequestItem'
 import { LinkButton } from '@/components/ui/Button'
 
 export const metadata = { title: 'Mijn lijsten' }
@@ -15,10 +17,8 @@ export const metadata = { title: 'Mijn lijsten' }
 export default async function MyListsPage() {
   const session = await getSession()
   if (!session) redirect('/inloggen?next=/mijn')
-  const db = await createSupabaseServerClient()
-  if (!db) throw new Error('Database niet geconfigureerd')
-
-  const [lists, { data }] = await Promise.all([getMyLists(db, session.userId), db.rpc('my_incoming_requests')])
+  const client = await db()
+  const [lists, { data }] = await Promise.all([getMyLists(client, session.userId), client.rpc('my_incoming_requests')])
   const requests = (data ?? []) as IncomingRequest[]
   const open = requests.filter((r) => !r.handled_at)
 
@@ -66,7 +66,7 @@ export default async function MyListsPage() {
                 <h2 className="mt-4 line-clamp-1 font-serif text-lg font-semibold group-hover:text-primary">{l.title}</h2>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                   <StatusBadge status={l.defaultStatus} />
-                  <span>{l.bookCount} {l.bookCount === 1 ? 'boek' : 'boeken'}</span>
+                  <span>{bookCount(l.bookCount)}</span>
                   {l.locationName && <span className="inline-flex items-center gap-1"><MapPin className="size-3" />{l.locationName}</span>}
                   {l.editMode === 'anyone_with_link' && <Users className="size-3" aria-label="Iedereen kan aanvullen" />}
                 </div>

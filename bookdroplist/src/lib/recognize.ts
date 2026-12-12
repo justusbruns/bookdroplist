@@ -1,15 +1,9 @@
 import 'server-only'
 import { GoogleGenerativeAI, SchemaType, type ResponseSchema } from '@google/generative-ai'
-import { resolveWork, type WorkCandidate } from './works'
-
-export interface RecognizedBook extends WorkCandidate {
-  /** Stable key for the checklist */
-  key: string
-  /** What the photo said, before matching */
-  readTitle: string
-  readAuthor: string
-  confidence: number
-}
+import { resolveWork } from './works'
+import { mapLimit } from './async'
+import { normalize } from './text'
+import type { RecognizedBook } from './types'
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-flash-latest'
 
@@ -49,8 +43,7 @@ async function readImage(file: File): Promise<Read[]> {
   })
   const data = Buffer.from(await file.arrayBuffer()).toString('base64')
   const result = await model.generateContent([PROMPT, { inlineData: { data, mimeType: file.type || 'image/jpeg' } }])
-  const parsed = JSON.parse(result.response.text()) as Read[]
-  return parsed
+  return (JSON.parse(result.response.text()) as Read[])
     .filter((b) => b && typeof b.title === 'string' && b.title.trim().length > 1)
     .map((b) => ({
       title: b.title.trim(),
@@ -60,7 +53,7 @@ async function readImage(file: File): Promise<Read[]> {
 }
 
 function words(s: string): string[] {
-  return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter((w) => w.length > 2)
+  return normalize(s).split(' ').filter((w) => w.length > 2)
 }
 
 /** Roughly the same title (OCR noise, subtitles), not a translation */
@@ -70,21 +63,6 @@ function sameTitle(a: string, b: string): boolean {
   if (wa.length === 0 || wb.size === 0) return a.trim().toLowerCase() === b.trim().toLowerCase()
   const shared = wa.filter((w) => wb.has(w)).length
   return shared / Math.min(wa.length, wb.size) >= 0.6
-}
-
-/** Run fn over items with at most `limit` running at once */
-async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = new Array(items.length)
-  let next = 0
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, async () => {
-      while (next < items.length) {
-        const i = next++
-        out[i] = await fn(items[i])
-      }
-    }),
-  )
-  return out
 }
 
 /** Photos in, checklist out: read with the vision model, match to Open Library works. */

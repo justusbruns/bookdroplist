@@ -7,35 +7,29 @@ import { safeRedirectPath } from '@/lib/redirect'
 // - ?code=...                  (default template, PKCE: same browser only)
 // - ?token_hash=...&type=email (custom template, also works on another device)
 export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url)
-  const code = searchParams.get('code')
-  const tokenHash = searchParams.get('token_hash')
-  const type = searchParams.get('type') as EmailOtpType | null
-  const next = safeRedirectPath(searchParams.get('next') ?? searchParams.get('redirect'))
+  const params = request.nextUrl.searchParams
+  const code = params.get('code')
+  const tokenHash = params.get('token_hash')
+  const type = params.get('type') as EmailOtpType | null
+  const next = safeRedirectPath(params.get('next') ?? params.get('redirect'))
+  const to = (path: string) => NextResponse.redirect(new URL(path, request.url))
 
   try {
     const supabase = await createSupabaseServerClient()
-    if (!supabase) {
-      return NextResponse.redirect(new URL('/inloggen?fout=1', request.url))
+    const result = !supabase
+      ? null
+      : code
+        ? await supabase.auth.exchangeCodeForSession(code)
+        : tokenHash && type
+          ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type })
+          : null
+    if (!result || result.error) {
+      if (result?.error) console.error('Magic link verification failed:', result.error)
+      return to('/inloggen?fout=1')
     }
-
-    let error: unknown = null
-    if (code) {
-      ({ error } = await supabase.auth.exchangeCodeForSession(code))
-    } else if (tokenHash && type) {
-      ({ error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type }))
-    } else {
-      return NextResponse.redirect(new URL('/inloggen?fout=1', request.url))
-    }
-
-    if (error) {
-      console.error('Magic link verification failed:', error)
-      return NextResponse.redirect(new URL('/inloggen?fout=1', request.url))
-    }
-
-    return NextResponse.redirect(new URL(next, request.url))
+    return to(next)
   } catch (error) {
     console.error('Error in magic link verification:', error)
-    return NextResponse.redirect(new URL('/inloggen?fout=1', request.url))
+    return to('/inloggen?fout=1')
   }
 }

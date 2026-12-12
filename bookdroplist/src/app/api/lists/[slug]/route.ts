@@ -1,22 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { authed, handle, HttpError, parseStatus } from '@/lib/api'
+import { body as readBody, editableList, handle, HttpError, parseStatus } from '@/lib/api'
 import { placeName, roundPrivate } from '@/lib/geo'
 
 type Ctx = { params: Promise<{ slug: string }> }
 
-async function ownList(slug: string) {
-  const { client, session } = await authed()
-  const { data: list } = await client.from('lists').select('id, user_id').eq('share_url', slug).maybeSingle()
-  if (!list) throw new HttpError(404, 'Lijst niet gevonden')
-  if (list.user_id !== session.userId) throw new HttpError(403, 'Alleen de eigenaar kan dit aanpassen')
-  return { client, list }
-}
+const ownList = (slug: string) => editableList(slug, { ownerOnly: true })
 
 // Title, description, default status, edit mode, location
 export const PATCH = handle(async (request: NextRequest, { params }: Ctx) => {
   const { slug } = await params
-  const { client, list } = await ownList(slug)
-  const body = await request.json()
+  const { client, listId } = await ownList(slug)
+  const body = await readBody(request)
   const update: Record<string, unknown> = {}
 
   if (typeof body.title === 'string') {
@@ -37,9 +31,10 @@ export const PATCH = handle(async (request: NextRequest, { params }: Ctx) => {
   if (body.location === null) {
     Object.assign(update, { public_latitude: null, public_longitude: null, location_name: null, city: null })
   } else if (body.location && typeof body.location === 'object') {
-    const kind = body.location.kind === 'public' ? 'public' : 'private'
-    let lat = Number(body.location.lat)
-    let lng = Number(body.location.lng)
+    const location = body.location as Record<string, unknown>
+    const kind = location.kind === 'public' ? 'public' : 'private'
+    let lat = Number(location.lat)
+    let lng = Number(location.lng)
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
       throw new HttpError(400, 'Ongeldige locatie')
     }
@@ -55,7 +50,7 @@ export const PATCH = handle(async (request: NextRequest, { params }: Ctx) => {
 
   if (Object.keys(update).length === 0) throw new HttpError(400, 'Niets om op te slaan')
   update.updated_at = new Date().toISOString()
-  const { error } = await client.from('lists').update(update).eq('id', list.id)
+  const { error } = await client.from('lists').update(update).eq('id', listId)
   if (error) {
     console.error('Update list failed', error)
     throw new HttpError(500, 'Opslaan lukte niet')
@@ -65,8 +60,8 @@ export const PATCH = handle(async (request: NextRequest, { params }: Ctx) => {
 
 export const DELETE = handle(async (_request: NextRequest, { params }: Ctx) => {
   const { slug } = await params
-  const { client, list } = await ownList(slug)
-  const { error } = await client.from('lists').delete().eq('id', list.id)
+  const { client, listId } = await ownList(slug)
+  const { error } = await client.from('lists').delete().eq('id', listId)
   if (error) throw new HttpError(500, 'Verwijderen lukte niet')
   return NextResponse.json({ ok: true })
 })

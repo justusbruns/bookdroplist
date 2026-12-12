@@ -1,9 +1,9 @@
 import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
-import { createSupabaseServerClient } from '@/lib/supabase'
+import { db } from '@/lib/api'
 import { getSession } from '@/lib/session'
-import { getList } from '@/lib/lists'
+import { getList, toEditorEntry } from '@/lib/lists'
 import ListEditor from '@/components/list/ListEditor'
 
 export const metadata = { title: 'Lijst bewerken' }
@@ -12,8 +12,7 @@ export default async function EditPage({ params }: { params: Promise<{ slug: str
   const { slug } = await params
   const session = await getSession()
   if (!session) redirect(`/inloggen?next=${encodeURIComponent(`/l/${slug}/bewerk`)}`)
-  const db = await createSupabaseServerClient()
-  const list = db ? await getList(db, slug, session.userId) : null
+  const list = await getList(await db(), slug, session.userId)
   if (!list) notFound()
   if (!list.canEdit) redirect(`/l/${slug}`)
 
@@ -39,14 +38,7 @@ export default async function EditPage({ params }: { params: Promise<{ slug: str
               isOwner: list.isOwner,
               autoKind: list.autoKind,
             }}
-            entries={list.entries.map((e) => ({
-              id: e.id,
-              title: e.title,
-              author: e.author,
-              coverUrl: e.coverUrl,
-              ownStatus: e.ownStatus,
-              price: e.price,
-            }))}
+            entries={list.entries.map(toEditorEntry)}
           />
         </div>
       </div>

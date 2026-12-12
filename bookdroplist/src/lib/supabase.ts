@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { cache } from 'react'
+import { supabaseEnv } from './env'
 
 // One client per request, acting as the visitor: the anon key plus the
 // logged-in user's Supabase Auth session from the cookies. Row Level Security
@@ -9,28 +10,20 @@ import { cache } from 'react'
 export const createSupabaseServerClient = cache(async function createSupabaseServerClient() {
   // Read cookies first: this also marks every page that uses it as dynamic
   const cookieStore = await cookies()
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  const env = supabaseEnv()
+  if (!env) return null
 
-  if (!supabaseUrl || !supabaseAnonKey) {
-    return null
-  }
-
-  return createServerClient(supabaseUrl, supabaseAnonKey, {
+  return createServerClient(env.url, env.anonKey, {
     cookies: {
-      getAll() {
-        return cookieStore.getAll()
-      },
+      getAll: () => cookieStore.getAll(),
       setAll(cookiesToSet) {
         try {
-          cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options)
-          )
+          cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options))
         } catch {
-          // Called from a Server Component, where cookies are read-only.
-          // The middleware refreshes the session, so this can be ignored.
+          // Called from a Server Component, where cookies are read-only. The
+          // proxy refreshes the session, so this can be ignored.
         }
-      }
-    }
+      },
+    },
   })
 })

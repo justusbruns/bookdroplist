@@ -5,11 +5,13 @@ import { useEffect } from 'react'
 import L from 'leaflet'
 import { Circle, CircleMarker, MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet'
 import Link from 'next/link'
+import { bookCount } from '@/lib/text'
+import type { LocationKind } from '@/lib/types'
 
 export interface MapSpot {
   slug: string
   name: string
-  kind: 'private' | 'public'
+  kind: LocationKind
   lat: number
   lng: number
   count: number
@@ -39,7 +41,7 @@ function SpotPopup({ s }: { s: MapSpot }) {
     <Popup>
       <Link href={`/l/${s.slug}`} className="font-medium">{s.name}</Link>
       <br />
-      {s.count} {s.count === 1 ? 'boek' : 'boeken'}
+      {bookCount(s.count)}
       {s.minutes !== null && <> · {s.minutes} min fietsen</>}
       {s.kind === 'private' && <><br /><span style={{ color: '#6b7280' }}>Buurt, geen exact adres</span></>}
     </Popup>

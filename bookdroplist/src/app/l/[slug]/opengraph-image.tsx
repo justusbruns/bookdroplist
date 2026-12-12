@@ -1,7 +1,6 @@
 import { ImageResponse } from 'next/og'
-import { createSupabaseServerClient } from '@/lib/supabase'
-import { getList } from '@/lib/lists'
-import { STATUS_LABEL } from '@/lib/status'
+import { db } from '@/lib/api'
+import { describeList, getList } from '@/lib/lists'
 
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
@@ -11,8 +10,7 @@ const PALETTE = ['#155dfb', '#0f766e', '#b45309', '#7c3aed', '#be123c', '#334155
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const db = await createSupabaseServerClient()
-  const list = db ? await getList(db, slug, null) : null
+  const list = await getList(await db(), slug, null)
   const books = (list?.entries ?? []).slice(0, 6)
 
   return new ImageResponse(
@@ -26,9 +24,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
           {list?.title ?? 'Boekenlijst'}
         </div>
         <div style={{ display: 'flex', marginTop: 14, fontSize: 30, color: '#64748b', fontFamily: 'sans-serif' }}>
-          {list
-            ? `${list.entries.length} boeken · ${STATUS_LABEL[list.defaultStatus]}${list.locationName ? ` · ${list.locationName}` : ''}`
-            : ''}
+          {list ? describeList(list) : ''}
         </div>
         <div style={{ display: 'flex', gap: 22, marginTop: 'auto', alignItems: 'flex-end' }}>
           {books.map((b, i) =>

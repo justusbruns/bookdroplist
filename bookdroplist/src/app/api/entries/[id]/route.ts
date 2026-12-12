@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { authed, handle, HttpError, parseStatus } from '@/lib/api'
+import { authed, body as readBody, handle, HttpError, parseStatus } from '@/lib/api'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -8,7 +8,7 @@ type Ctx = { params: Promise<{ id: string }> }
 export const PATCH = handle(async (request: NextRequest, { params }: Ctx) => {
   const { id } = await params
   const { client } = await authed()
-  const body = await request.json()
+  const body = await readBody(request)
   const update: Record<string, unknown> = {}
 
   if (body.status === null) update.status = null
