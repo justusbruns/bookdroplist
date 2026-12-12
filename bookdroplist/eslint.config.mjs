@@ -18,10 +18,6 @@ const eslintConfig = defineConfig([
       "@typescript-eslint/no-explicit-any": "warn",
       "@typescript-eslint/no-unused-vars": "warn",
       "@next/next/no-img-element": "warn",
-      // New in eslint-config-next 16 (React Compiler rules). Existing data
-      // loading in useEffect trips these; they work, so warn until refactored.
-      "react-hooks/set-state-in-effect": "warn",
-      "react-hooks/immutability": "warn",
     },
   },
 ]);

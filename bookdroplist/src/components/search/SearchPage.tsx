@@ -7,7 +7,10 @@ import { Bike, Crosshair, Loader2, MapPin, Search } from 'lucide-react'
 import { Button } from '../ui/Button'
 import BookCover from '../BookCover'
 import StatusBadge from '../StatusBadge'
+import { api, currentPosition, errorText, geocode } from '@/lib/client'
 import { isStatus } from '@/lib/status'
+import { bookCount } from '@/lib/text'
+import type { SearchResult } from '@/lib/types'
 import type { MapSpot } from './ResultsMap'
 
 const ResultsMap = dynamic(() => import('./ResultsMap'), {
@@ -15,30 +18,13 @@ const ResultsMap = dynamic(() => import('./ResultsMap'), {
   loading: () => <div className="h-full w-full animate-pulse bg-muted" />,
 })
 
-interface Result {
-  entry_id: string
-  title: string
-  author: string | null
-  cover_url: string | null
-  status: string
-  price: number | null
-  list_slug: string
-  list_name: string
-  location_kind: 'private' | 'public'
-  latitude: number
-  longitude: number
-  location_name: string | null
-  distance_km: number | null
-  cycling_minutes: number | null
-}
-
 type Point = { lat: number; lng: number; label: string }
 
 export default function SearchPage({ initialQuery = '' }: { initialQuery?: string }) {
   const [q, setQ] = useState(initialQuery)
   const [place, setPlace] = useState('')
   const [me, setMe] = useState<Point | null>(null)
-  const [results, setResults] = useState<Result[] | null>(null)
+  const [results, setResults] = useState<SearchResult[] | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -52,45 +38,39 @@ export default function SearchPage({ initialQuery = '' }: { initialQuery?: strin
         params.set('lat', String(point.lat))
         params.set('lng', String(point.lng))
       }
-      const res = await fetch(`/api/search?${params}`)
-      const data = await res.json()
-      if (!res.ok) throw new Error('Zoeken lukte niet')
-      setResults(data.results)
+      const { results } = await api<{ results: SearchResult[] }>(`/api/search?${params}`)
+      setResults(results)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Zoeken lukte niet')
+      setError(errorText(err, 'Zoeken lukte niet'))
     } finally {
       setLoading(false)
     }
   }
 
-  function locate() {
-    if (!navigator.geolocation) return setError('Je browser deelt geen locatie. Vul een postcode in.')
+  async function locate() {
     setLoading(true)
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const p = { lat: pos.coords.latitude, lng: pos.coords.longitude, label: 'Mijn locatie' }
-        setMe(p)
-        run(q, p)
-      },
-      () => {
-        setLoading(false)
-        setError('Locatie niet beschikbaar. Vul een postcode in.')
-      },
-      { timeout: 10000 },
-    )
+    setError(null)
+    try {
+      const p = { ...(await currentPosition()), label: 'Mijn locatie' }
+      setMe(p)
+      await run(q, p)
+    } catch (err) {
+      setLoading(false)
+      setError(errorText(err))
+    }
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     let point = me
-    if (place.trim() && place.trim() !== me?.label) {
+    const typed = place.trim()
+    if (typed && typed !== me?.label) {
       setLoading(true)
-      const res = await fetch(`/api/geocode?q=${encodeURIComponent(place.trim())}`)
-      if (res.ok) {
-        const hit = await res.json()
-        point = { lat: hit.lat, lng: hit.lng, label: place.trim() }
+      try {
+        const { lat, lng } = await geocode(typed)
+        point = { lat, lng, label: typed }
         setMe(point)
-      } else {
+      } catch {
         setLoading(false)
         return setError('Die plaats of postcode vonden we niet')
       }
@@ -140,31 +120,33 @@ export default function SearchPage({ initialQuery = '' }: { initialQuery?: strin
         <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_420px]">
           <div className="order-2 lg:order-1">
             <p className="mb-3 text-sm text-muted-foreground">
-              {results.length === 0 ? 'Niets gevonden. Probeer een andere titel of een grotere buurt.' : `${results.length} ${results.length === 1 ? 'boek' : 'boeken'}${me ? ', dichtstbij eerst' : ''}`}
+              {results.length === 0 ? 'Niets gevonden. Probeer een andere titel of een grotere buurt.' : `${bookCount(results.length)}${me ? ', dichtstbij eerst' : ''}`}
             </p>
-            <ul className="divide-y rounded-lg border bg-card">
-              {results.map((r) => (
-                <li key={r.entry_id}>
-                  <Link href={`/l/${r.list_slug}`} className="flex items-center gap-3 px-3 py-3 hover:bg-muted">
-                    <BookCover title={r.title} author={r.author} coverUrl={r.cover_url} flat className="w-11 shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-1 font-medium">{r.title}</p>
-                      <p className="line-clamp-1 text-sm text-muted-foreground">{r.author}</p>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        {isStatus(r.status) && <StatusBadge status={r.status} price={r.price} />}
-                        <span className="line-clamp-1">{r.list_name}{r.location_name ? ` · ${r.location_name}` : ''}</span>
+            {results.length > 0 && (
+              <ul className="divide-y rounded-lg border bg-card">
+                {results.map((r) => (
+                  <li key={r.entry_id}>
+                    <Link href={`/l/${r.list_slug}`} className="flex items-center gap-3 px-3 py-3 hover:bg-muted">
+                      <BookCover title={r.title} author={r.author} coverUrl={r.cover_url} flat className="w-11 shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-1 font-medium">{r.title}</p>
+                        <p className="line-clamp-1 text-sm text-muted-foreground">{r.author}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                          {isStatus(r.status) && <StatusBadge status={r.status} price={r.price} />}
+                          <span className="line-clamp-1">{r.list_name}{r.location_name ? ` · ${r.location_name}` : ''}</span>
+                        </div>
                       </div>
-                    </div>
-                    {r.cycling_minutes !== null && (
-                      <span className="flex shrink-0 flex-col items-center text-primary">
-                        <Bike className="size-4" />
-                        <span className="text-sm font-semibold">{r.cycling_minutes} min</span>
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                      {r.cycling_minutes !== null && (
+                        <span className="flex shrink-0 flex-col items-center text-primary">
+                          <Bike className="size-4" />
+                          <span className="text-sm font-semibold">{r.cycling_minutes} min</span>
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           {spots.length > 0 && (
             <div className="order-1 h-72 overflow-hidden rounded-lg border lg:sticky lg:top-24 lg:order-2 lg:h-[520px]">

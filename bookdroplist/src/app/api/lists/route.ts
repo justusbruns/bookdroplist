@@ -1,37 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { authed, handle, HttpError, parseBooks, parseStatus, upsertWorks } from '@/lib/api'
-import { newSlug } from '@/lib/lists'
+import { addEntries, authed, body, createList, handle, HttpError, parseBooks, parseStatus, upsertWorks } from '@/lib/api'
 
 // Create a list from the reviewed checklist
 export const POST = handle(async (request: NextRequest) => {
   const { client, session } = await authed()
-  const body = await request.json()
-  const books = parseBooks(body.books)
-  if (books.length === 0) throw new HttpError(400, 'Kies minstens één boek')
-  const defaultStatus = parseStatus(body.defaultStatus) ?? 'have'
-  const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim().slice(0, 120) : 'Mijn boeken'
+  const data = await body(request)
+  const books = parseBooks(data.books)
+  if (!books.length) throw new HttpError(400, 'Kies minstens één boek')
+  const name = typeof data.title === 'string' ? data.title.trim().slice(0, 120) : ''
 
   const saved = await upsertWorks(client, books)
-  if (saved.length === 0) throw new HttpError(502, 'De boeken konden niet worden opgeslagen')
+  if (!saved.length) throw new HttpError(502, 'De boeken konden niet worden opgeslagen')
 
-  const listId = crypto.randomUUID()
-  const slug = newSlug()
-  const { error: listError } = await client.from('lists').insert({
-    id: listId,
-    share_url: slug,
-    name: title,
-    user_id: session.userId,
-    default_status: defaultStatus,
+  const list = await createList(client, {
+    userId: session.userId,
+    name: name || 'Mijn boeken',
+    defaultStatus: parseStatus(data.defaultStatus) ?? 'have',
   })
-  if (listError) {
-    console.error('Create list failed', listError)
-    throw new HttpError(500, 'De lijst kon niet worden gemaakt')
-  }
-
-  const { error: entryError } = await client.from('list_books').insert(
-    saved.map(({ bookId, isbn }, position) => ({ list_id: listId, book_id: bookId, isbn, position, added_by: session.userId })),
-  )
-  if (entryError) console.error('Adding entries failed', entryError)
-
-  return NextResponse.json({ slug, count: saved.length })
+  await addEntries(client, list.id, saved, session.userId)
+  return NextResponse.json({ slug: list.slug, count: saved.length })
 })

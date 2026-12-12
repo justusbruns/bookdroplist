@@ -2,10 +2,10 @@ import type { Metadata } from 'next'
 import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import { MapPin, Pencil, Users, PartyPopper } from 'lucide-react'
-import { createSupabaseServerClient } from '@/lib/supabase'
+import { db } from '@/lib/api'
 import { getSession } from '@/lib/session'
-import { getList } from '@/lib/lists'
-import { STATUS_LABEL } from '@/lib/status'
+import { describeList, getList } from '@/lib/lists'
+import { bookCount } from '@/lib/text'
 import { timeAgo } from '@/lib/time'
 import StatusBadge from '@/components/StatusBadge'
 import ShareButton from '@/components/ShareButton'
@@ -16,10 +16,8 @@ type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ nieuw?
 
 // cache(): generateMetadata and the page share one database round
 const load = cache(async function load(slug: string) {
-  const db = await createSupabaseServerClient()
-  if (!db) return { list: null, session: null }
   const sessionPromise = getSession()
-  const list = await getList(db, slug, sessionPromise.then((s) => s?.userId ?? null))
+  const list = await getList(await db(), slug, sessionPromise.then((s) => s?.userId ?? null))
   return { list, session: await sessionPromise }
 })
 
@@ -27,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const { list } = await load(slug)
   if (!list) return { title: 'Lijst niet gevonden' }
-  const description = `${list.entries.length} boeken · ${STATUS_LABEL[list.defaultStatus]}${list.locationName ? ` · ${list.locationName}` : ''}`
+  const description = describeList(list)
   return { title: list.title, description, openGraph: { title: list.title, description } }
 }
 
@@ -62,7 +60,7 @@ export default async function ListPage({ params, searchParams }: Props) {
           {list.description && <p className="page-subtitle max-w-2xl">{list.description}</p>}
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
             <StatusBadge status={list.defaultStatus} />
-            <span>{list.entries.length} {list.entries.length === 1 ? 'boek' : 'boeken'}</span>
+            <span>{bookCount(list.entries.length)}</span>
             {list.locationName && (
               <span className="inline-flex items-center gap-1">
                 <MapPin className="size-3.5" />

@@ -2,41 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Check, Flashlight, Loader2, ScanBarcode, X } from 'lucide-react'
+import { createDetector } from '@/lib/barcode'
 import { isIsbn13 } from '@/lib/isbn'
+import { bookCount } from '@/lib/text'
 import { cn } from '@/lib/cn'
-
-interface Detector {
-  detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]>
-}
 
 export interface ScanResult {
   isbn: string
   /** Title when found, null when the ISBN is unknown */
   title: string | null
-}
-
-/**
- * The browser's own BarcodeDetector where it reads EAN-13 (Chrome on
- * Android), otherwise ZXing compiled to WebAssembly (iPhone, Firefox). The
- * .wasm is served from this site (copied at build time), not from a CDN.
- */
-async function createDetector(): Promise<Detector> {
-  const Native = (globalThis as { BarcodeDetector?: { new (o: { formats: string[] }): Detector; getSupportedFormats(): Promise<string[]> } }).BarcodeDetector
-  if (Native) {
-    try {
-      if ((await Native.getSupportedFormats()).includes('ean_13')) return new Native({ formats: ['ean_13'] })
-    } catch {
-      /* fall through to ZXing */
-    }
-  }
-  const { BarcodeDetector, prepareZXingModule } = await import('barcode-detector/ponyfill')
-  prepareZXingModule({
-    overrides: {
-      locateFile: (path: string, prefix: string) => (path.endsWith('.wasm') ? `/zxing/${path}` : prefix + path),
-    },
-    fireImmediately: true,
-  })
-  return new BarcodeDetector({ formats: ['ean_13'] })
 }
 
 /**
@@ -167,7 +141,7 @@ export default function BarcodeScanner({
           </ul>
         )}
         <button type="button" onClick={onClose} className="h-12 w-full rounded-lg bg-primary font-medium text-primary-foreground">
-          {found ? `Klaar, ${found} ${found === 1 ? 'boek' : 'boeken'} toegevoegd` : 'Klaar'}
+          {found ? `Klaar, ${bookCount(found)} toegevoegd` : 'Klaar'}
         </button>
       </div>
     </div>

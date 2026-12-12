@@ -1,4 +1,6 @@
 import 'server-only'
+import { fetchJson, withParams } from './http'
+import { normalize } from './text'
 
 // Wikidata work items carry labels in many languages, so they link a Dutch
 // "De Toverberg" to "Der Zauberberg" and "The Magic Mountain" (Q212898),
@@ -6,8 +8,6 @@ import 'server-only'
 // Inventaire (CC0, built on Wikidata): it searches works by label and is
 // more forgiving with rate limits for a small app than the Wikidata API.
 const INVENTAIRE = 'https://inventaire.io/api'
-const HEADERS = { 'User-Agent': 'Leesplank/1.0 (https://bookdroplist.vercel.app)' }
-const WEEK = 604800
 
 export interface WikidataWork {
   qid: string
@@ -30,16 +30,8 @@ interface Entity {
   claims?: Record<string, string[]>
 }
 
-async function get<T>(path: string, params: Record<string, string>): Promise<T | null> {
-  const url = new URL(`${INVENTAIRE}/${path}`)
-  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v)
-  try {
-    const res = await fetch(url, { headers: HEADERS, next: { revalidate: WEEK }, signal: AbortSignal.timeout(8000) })
-    if (!res.ok) return null
-    return (await res.json()) as T
-  } catch {
-    return null
-  }
+function get<T>(path: string, params: Record<string, string>): Promise<T | null> {
+  return fetchJson<T>(withParams(`${INVENTAIRE}/${path}`, params))
 }
 
 async function entities(uris: string[], attributes: string): Promise<Record<string, Entity>> {
@@ -57,16 +49,12 @@ const LANGS = ['nl', 'en', 'de', 'fr', 'es', 'it', 'pt', 'sv', 'da', 'no', 'pl',
 
 const STOP = new Set(['de', 'het', 'een', 'der', 'die', 'das', 'den', 'the', 'a', 'an', 'of', 'van', 'le', 'la', 'les', 'el'])
 
-export function normalize(s: string): string {
-  return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
-}
-
 function tokens(s: string): string[] {
   return normalize(s).split(' ').filter((t) => t && !STOP.has(t))
 }
 
 /** 1 for the same title (ignoring articles and accents), else token overlap (Dice) */
-export function titleSimilarity(a: string, b: string): number {
+function titleSimilarity(a: string, b: string): number {
   const ta = tokens(a.split(/[:(]/)[0])
   const tb = tokens(b.split(/[:(]/)[0])
   if (!ta.length || !tb.length) return 0
@@ -77,7 +65,7 @@ export function titleSimilarity(a: string, b: string): number {
 }
 
 /** Surname-level match: spines often show only the surname */
-export function authorMatches(read: string, names: string[]): boolean {
+function authorMatches(read: string, names: string[]): boolean {
   const want = tokens(read).filter((t) => t.length > 2)
   if (!want.length) return false
   const have = new Set(names.flatMap(tokens))

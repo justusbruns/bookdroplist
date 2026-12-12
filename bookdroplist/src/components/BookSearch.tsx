@@ -3,15 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Search, Plus, Loader2 } from 'lucide-react'
 import BookCover from './BookCover'
-
-export interface WorkCandidate {
-  workId: string | null
-  title: string
-  author: string
-  coverUrl: string | null
-  year: number | null
-  isbn?: string | null
-}
+import { api } from '@/lib/client'
+import type { WorkCandidate } from '@/lib/types'
 
 /** Search Open Library by title, author or ISBN and pick a book */
 export default function BookSearch({
@@ -36,9 +29,10 @@ export default function BookSearch({
     timer.current = setTimeout(async () => {
       setLoading(true)
       try {
-        const res = await fetch(`/api/works/search?q=${encodeURIComponent(query)}`, { signal: controller.signal })
-        const data = await res.json()
-        setResults(data.works ?? [])
+        const { works } = await api<{ works: WorkCandidate[] }>(`/api/works/search?q=${encodeURIComponent(query)}`, {
+          signal: controller.signal,
+        })
+        setResults(works)
       } catch {
         /* aborted or offline */
       } finally {
@@ -49,7 +43,13 @@ export default function BookSearch({
   }, [q])
 
   const manual = q.trim()
-  const shown = manual.length >= 2 ? results : []
+  const searching = manual.length >= 2
+  const shown = searching ? results : []
+
+  function pick(w: WorkCandidate) {
+    onPick(w)
+    setQ('')
+  }
 
   return (
     <div>
@@ -65,16 +65,13 @@ export default function BookSearch({
         />
         {loading && <Loader2 className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />}
       </div>
-      {(shown.length > 0 || manual.length >= 2) && (
+      {searching && (
         <ul className="mt-2 max-h-80 divide-y overflow-auto rounded-lg border bg-card">
           {shown.map((w) => (
             <li key={(w.workId ?? '') + w.title}>
               <button
                 type="button"
-                onClick={() => {
-                  onPick(w)
-                  setQ('')
-                }}
+                onClick={() => pick(w)}
                 className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted"
               >
                 <BookCover title={w.title} author={w.author} coverUrl={w.coverUrl} flat className="w-9 shrink-0" />
@@ -88,14 +85,11 @@ export default function BookSearch({
               </button>
             </li>
           ))}
-          {!loading && manual.length >= 2 && (
+          {!loading && (
             <li>
               <button
                 type="button"
-                onClick={() => {
-                  onPick({ workId: null, title: manual, author: '', coverUrl: null, year: null })
-                  setQ('')
-                }}
+                onClick={() => pick({ workId: null, title: manual, author: '', coverUrl: null, year: null })}
                 className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-primary hover:bg-muted"
               >
                 <Plus className="size-4" /> Voeg &ldquo;{manual}&rdquo; toe zoals getypt

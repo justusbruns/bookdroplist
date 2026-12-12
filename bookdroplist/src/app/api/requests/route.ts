@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { authed, handle, HttpError } from '@/lib/api'
+import { authed, body, handle, HttpError } from '@/lib/api'
 import { REQUESTABLE, isStatus } from '@/lib/status'
 
 // "Vraag aan": one line to the owner. The owner sees it with the requester's
 // email; the owner's own contact details are never shown to the requester.
 export const POST = handle(async (request: NextRequest) => {
   const { client, session } = await authed()
-  const { entryId, message } = await request.json()
+  const { entryId, message } = await body(request)
   const text = typeof message === 'string' ? message.trim().slice(0, 500) : ''
   if (typeof entryId !== 'string' || !text) throw new HttpError(400, 'Schrijf een korte vraag')
 

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Mail, CheckCircle2 } from 'lucide-react'
 import { Button } from './ui/Button'
+import { api, errorText } from '@/lib/client'
 
 /** Email-only login: Supabase sends a link, no password */
 export default function LoginForm({ redirect = '/', compact = false }: { redirect?: string; compact?: boolean }) {
@@ -15,16 +16,10 @@ export default function LoginForm({ redirect = '/', compact = false }: { redirec
     setState('sending')
     setError(null)
     try {
-      const res = await fetch('/api/auth/request', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, redirect }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.error || 'De link kon niet worden verstuurd')
+      await api('/api/auth/request', { method: 'POST', body: { email, redirect } })
       setState('sent')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Er ging iets mis')
+      setError(errorText(err, 'De link kon niet worden verstuurd'))
       setState('idle')
     }
   }
