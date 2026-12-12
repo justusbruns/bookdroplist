@@ -87,7 +87,7 @@ async function readEvents(
       const event = JSON.parse(line) as RecognizeEvent
       if (event.type === 'error') throw new Error(event.message)
       if (event.type === 'read') event.books.forEach((b) => books.set(b.key, b))
-      else if (event.type === 'match') books.set(event.book.key, event.book)
+      else if (event.type === 'match' || event.type === 'reread') books.set(event.book.key, event.book)
       onEvent?.(event)
     }
     if (done) break

@@ -27,6 +27,8 @@ export interface RecognizedBook extends WorkCandidate {
 export type RecognizeEvent =
   | { type: 'read'; books: RecognizedBook[] }
   | { type: 'match'; book: RecognizedBook }
+  /** A book read more fully by a later pass: its row shows the new read until matched */
+  | { type: 'reread'; book: RecognizedBook }
   /** From a link or text: a name for the list (the page's title) */
   | { type: 'source'; title: string | null; url: string | null }
   /** Nothing could be read; the message is for the user */
