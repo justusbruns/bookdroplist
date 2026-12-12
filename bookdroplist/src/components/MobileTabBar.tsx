@@ -34,7 +34,7 @@ export default function MobileTabBar({ signedIn }: { signedIn: boolean }) {
         <Search className="h-6 w-6" strokeWidth={1.6} />
       </Link>
       <Link
-        href="/"
+        href="/nieuw"
         className="grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-md transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         aria-label="Foto maken"
         title="Foto maken"
@@ -42,7 +42,7 @@ export default function MobileTabBar({ signedIn }: { signedIn: boolean }) {
         <Camera className="h-6 w-6" strokeWidth={2} />
       </Link>
       {signedIn ? (
-        <Link href="/mijn" className={item(pathname.startsWith('/mijn'))} aria-label="Mijn lijsten" title="Mijn lijsten">
+        <Link href="/" className={item(pathname === '/')} aria-label="Mijn lijsten" title="Mijn lijsten">
           <Library className="h-6 w-6" strokeWidth={1.6} />
         </Link>
       ) : (

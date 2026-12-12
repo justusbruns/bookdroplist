@@ -4,6 +4,7 @@ import { useState } from 'react'
 import BookCover from '../BookCover'
 import StatusBadge from '../StatusBadge'
 import BookSheet from './BookSheet'
+import QuickAdd from './QuickAdd'
 import type { Status } from '@/lib/status'
 
 export interface BookItem {
@@ -18,17 +19,24 @@ export interface BookItem {
   price: number | null
 }
 
-/** The covers grid of a list, with a detail sheet per book */
+/**
+ * The covers grid of a list, with a detail sheet per book. Whoever may edit
+ * the list gets an empty book with a plus at the end to add one quickly.
+ */
 export default function ListBooks({
+  slug,
   entries,
   defaultStatus,
   isOwner,
+  canAdd,
   signedIn,
   loginPath,
 }: {
+  slug: string
   entries: BookItem[]
   defaultStatus: Status
   isOwner: boolean
+  canAdd: boolean
   signedIn: boolean
   loginPath: string
 }) {
@@ -49,6 +57,11 @@ export default function ListBooks({
             </button>
           </li>
         ))}
+        {canAdd && (
+          <li>
+            <QuickAdd slug={slug} />
+          </li>
+        )}
       </ul>
       {open && (
         <BookSheet entry={open} isOwner={isOwner} signedIn={signedIn} loginPath={loginPath} onClose={() => setOpen(null)} />

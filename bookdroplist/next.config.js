@@ -7,7 +7,7 @@ const nextConfig = {
     return [
       { source: '/list/:slug/edit', destination: '/l/:slug/bewerk', permanent: true },
       { source: '/list/:slug', destination: '/l/:slug', permanent: true },
-      { source: '/dashboard', destination: '/mijn', permanent: true },
+      { source: '/dashboard', destination: '/', permanent: true },
     ]
   },
 }

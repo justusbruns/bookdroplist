@@ -67,3 +67,14 @@ export interface IncomingRequest {
   book_title: string
   status: string
 }
+
+/** Extra information shown when a book is opened */
+export interface BookDetails {
+  blurb: { text: string; source: string | null; url: string | null } | null
+  /** From Wikidata, in Dutch where possible */
+  genres: string[]
+  /** From Open Library (English), only when there is no genre */
+  subjects: string[]
+  publisher: string | null
+  openLibraryUrl: string | null
+}

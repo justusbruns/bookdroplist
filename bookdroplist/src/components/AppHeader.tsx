@@ -27,7 +27,7 @@ export default function AppHeader({ signedIn }: { signedIn: boolean }) {
               <Search /> Zoeken
             </LinkButton>
             {signedIn ? (
-              <LinkButton href="/mijn" variant="ghost">
+              <LinkButton href="/" variant="ghost">
                 <Library /> Mijn lijsten
               </LinkButton>
             ) : (
@@ -35,7 +35,7 @@ export default function AppHeader({ signedIn }: { signedIn: boolean }) {
                 <LogIn /> Inloggen
               </LinkButton>
             )}
-            <LinkButton href="/" className="ml-2">
+            <LinkButton href="/nieuw" className="ml-2">
               <Plus /> Nieuwe lijst
             </LinkButton>
           </nav>
