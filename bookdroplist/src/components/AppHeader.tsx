@@ -1,0 +1,44 @@
+import Link from 'next/link'
+import Image from 'next/image'
+import { Library, LogIn, Plus, Search } from 'lucide-react'
+import { LinkButton } from './ui/Button'
+import MobileTabBar from './MobileTabBar'
+
+/** Top bar: logo + wordmark; on desktop also the menu. On phones the menu is the floating tab bar. */
+export default function AppHeader({ signedIn }: { signedIn: boolean }) {
+  return (
+    <>
+      <header className="sticky top-0 z-30 border-b border-border bg-card/90 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 md:h-16 md:px-6">
+          <Link
+            href="/"
+            className="flex items-center gap-2 rounded-md text-xl font-bold tracking-tight text-primary transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-2xl"
+            aria-label="Leesplank, naar de start"
+          >
+            <Image src="/logo.svg" alt="" width={34} height={31} priority className="h-7 w-auto md:h-8" />
+            Leesplank
+          </Link>
+
+          <nav className="hidden items-center gap-1 md:flex" aria-label="Menu">
+            <LinkButton href="/zoek" variant="ghost">
+              <Search /> Zoeken
+            </LinkButton>
+            {signedIn ? (
+              <LinkButton href="/mijn" variant="ghost">
+                <Library /> Mijn lijsten
+              </LinkButton>
+            ) : (
+              <LinkButton href="/inloggen" variant="ghost">
+                <LogIn /> Inloggen
+              </LinkButton>
+            )}
+            <LinkButton href="/" className="ml-2">
+              <Plus /> Nieuwe lijst
+            </LinkButton>
+          </nav>
+        </div>
+      </header>
+      <MobileTabBar signedIn={signedIn} />
+    </>
+  )
+}

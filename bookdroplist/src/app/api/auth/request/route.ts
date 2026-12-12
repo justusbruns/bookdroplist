@@ -7,12 +7,12 @@ export async function POST(request: NextRequest) {
     const { email, redirect } = await request.json()
 
     if (!email || typeof email !== 'string' || !email.includes('@')) {
-      return NextResponse.json({ error: 'Valid email address required' }, { status: 400 })
+      return NextResponse.json({ error: 'Vul een geldig e-mailadres in' }, { status: 400 })
     }
 
     const supabase = await createSupabaseServerClient()
     if (!supabase) {
-      return NextResponse.json({ error: 'Service not configured' }, { status: 500 })
+      return NextResponse.json({ error: 'Inloggen is nu niet beschikbaar' }, { status: 500 })
     }
 
     // The link in the email comes back to /api/auth/verify on this site.
@@ -31,17 +31,17 @@ export async function POST(request: NextRequest) {
       console.error('Error sending magic link:', error)
       const status = error.status === 429 ? 429 : 500
       return NextResponse.json(
-        { error: status === 429 ? 'Too many requests. Please wait before requesting another magic link.' : 'Failed to send magic link' },
+        { error: status === 429 ? 'Even geduld: je kunt zo weer een link aanvragen.' : 'De link kon niet worden verstuurd' },
         { status }
       )
     }
 
     return NextResponse.json({
       success: true,
-      message: 'Magic link sent to your email'
+      message: 'Link verstuurd'
     })
   } catch (error) {
     console.error('Error in magic link request:', error)
-    return NextResponse.json({ error: 'Failed to send magic link' }, { status: 500 })
+    return NextResponse.json({ error: 'De link kon niet worden verstuurd' }, { status: 500 })
   }
 }

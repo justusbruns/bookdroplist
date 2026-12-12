@@ -6,14 +6,14 @@ import { cookies } from 'next/headers'
 // in the database decides what that user may read and change, so the app needs
 // no service-role key.
 export async function createSupabaseServerClient() {
+  // Read cookies first: this also marks every page that uses it as dynamic
+  const cookieStore = await cookies()
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
   if (!supabaseUrl || !supabaseAnonKey) {
     return null
   }
-
-  const cookieStore = await cookies()
 
   return createServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {

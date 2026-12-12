@@ -1,3 +1,4 @@
+import { unstable_rethrow } from 'next/navigation'
 import { createSupabaseServerClient } from './supabase'
 
 export interface SessionData {
@@ -19,6 +20,8 @@ export async function getSession(): Promise<SessionData | null> {
 
     return { userId: user.id, email: user.email }
   } catch (error) {
+    // Let Next.js see its own control-flow errors (dynamic rendering, redirects)
+    unstable_rethrow(error)
     console.error('Error getting session:', error)
     return null
   }
