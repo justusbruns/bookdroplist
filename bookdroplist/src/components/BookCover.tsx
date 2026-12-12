@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import GeneratedBookCover from './GeneratedBookCover'
 import { cn } from '@/lib/cn'
+import { coverSrc } from '@/lib/cover'
 
 /**
  * A book cover with the realistic 3D effect (slight turn, spine crease, deep
@@ -31,9 +32,10 @@ export default function BookCover({
         {showImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={coverUrl!}
+            src={coverSrc(coverUrl!)}
             alt={`Omslag van ${title}`}
             loading="lazy"
+            decoding="async"
             onError={() => setFailed(true)}
             onLoad={(e) => {
               // Open Library serves a 1x1 placeholder for unknown covers
