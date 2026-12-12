@@ -1,8 +1,9 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Camera, Check, Crosshair, Loader2, MapPin, Trash2, X } from 'lucide-react'
+import { Camera, Check, Crosshair, Loader2, MapPin, ScanBarcode, Trash2, X } from 'lucide-react'
+import BarcodeScanner, { type ScanResult } from '../flow/BarcodeScanner'
 import { Button, LinkButton } from '../ui/Button'
 import BookCover from '../BookCover'
 import BookSearch, { type WorkCandidate } from '../BookSearch'
@@ -63,6 +64,24 @@ export default function ListEditor({ list, entries: initial }: { list: EditorLis
   const [hasLoc, setHasLoc] = useState(list.hasLocation)
   const [postcode, setPostcode] = useState('')
   const photoInput = useRef<HTMLInputElement>(null)
+  const [barcode, setBarcode] = useState(false)
+  const scanned = useRef<WorkCandidate[]>([])
+  const unknown = useRef<string[]>([])
+
+  // Barcodes are looked up while scanning and saved together on close
+  const onCode = useCallback(async (isbn: string): Promise<ScanResult> => {
+    try {
+      const data = await fetch(`/api/isbn/${isbn}`).then((r) => r.json())
+      if (data.work) {
+        scanned.current.push({ ...data.work, isbn })
+        return { isbn, title: data.work.title }
+      }
+    } catch {
+      /* counted as unknown below */
+    }
+    unknown.current.push(isbn)
+    return { isbn, title: null }
+  }, [])
 
   function fail(err: unknown) {
     setError(err instanceof Error ? err.message : 'Er ging iets mis')
@@ -168,6 +187,16 @@ export default function ListEditor({ list, entries: initial }: { list: EditorLis
     }
   }
 
+  async function closeScanner() {
+    setBarcode(false)
+    const books = scanned.current
+    const missing = unknown.current
+    scanned.current = []
+    unknown.current = []
+    if (books.length) await addBooks(books)
+    if (missing.length) setError(`Niet gevonden: ${missing.join(', ')}. Zoek ze op titel.`)
+  }
+
   async function addPhoto(files: FileList | null) {
     if (!files?.length) return
     setBusy('photo')
@@ -254,7 +283,11 @@ export default function ListEditor({ list, entries: initial }: { list: EditorLis
           <Button variant="outline" onClick={() => photoInput.current?.click()} disabled={!!busy} className="sm:w-auto">
             {busy === 'photo' || busy === 'add' ? <Loader2 className="animate-spin" /> : <Camera />} Foto
           </Button>
+          <Button variant="outline" onClick={() => setBarcode(true)} disabled={!!busy} className="sm:w-auto">
+            <ScanBarcode /> Barcode
+          </Button>
         </div>
+        {barcode && <BarcodeScanner onCode={onCode} onClose={closeScanner} />}
       </section>
 
       {list.isOwner && (

@@ -11,8 +11,8 @@ export const POST = handle(async (request: NextRequest) => {
   const defaultStatus = parseStatus(body.defaultStatus) ?? 'have'
   const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim().slice(0, 120) : 'Mijn boeken'
 
-  const bookIds = [...new Set(await upsertWorks(client, books))]
-  if (bookIds.length === 0) throw new HttpError(502, 'De boeken konden niet worden opgeslagen')
+  const saved = await upsertWorks(client, books)
+  if (saved.length === 0) throw new HttpError(502, 'De boeken konden niet worden opgeslagen')
 
   const listId = crypto.randomUUID()
   const slug = newSlug()
@@ -29,9 +29,9 @@ export const POST = handle(async (request: NextRequest) => {
   }
 
   const { error: entryError } = await client.from('list_books').insert(
-    bookIds.map((bookId, position) => ({ list_id: listId, book_id: bookId, position, added_by: session.userId })),
+    saved.map(({ bookId, isbn }, position) => ({ list_id: listId, book_id: bookId, isbn, position, added_by: session.userId })),
   )
   if (entryError) console.error('Adding entries failed', entryError)
 
-  return NextResponse.json({ slug, count: bookIds.length })
+  return NextResponse.json({ slug, count: saved.length })
 })

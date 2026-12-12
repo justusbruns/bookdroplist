@@ -1,6 +1,8 @@
 // Resolving books to Open Library works. A work is the book independent of
 // edition or translation, so the Dutch and German "Toverberg" share one id.
 
+import { normalizeIsbn } from './isbn'
+
 export interface WorkCandidate {
   /** Open Library work id, e.g. "OL45883W"; null when not found */
   workId: string | null
@@ -8,6 +10,8 @@ export interface WorkCandidate {
   author: string
   coverUrl: string | null
   year: number | null
+  /** Set when found through a scanned or typed ISBN */
+  isbn?: string | null
 }
 
 interface OLDoc {
@@ -91,4 +95,102 @@ export async function searchWorks(query: string, limit = 8): Promise<WorkCandida
   const isbn = q.replace(/[-\s]/g, '')
   if (/^(97[89])?\d{9}[\dX]$/i.test(isbn)) return olSearch({ isbn }, limit)
   return olSearch({ q }, limit)
+}
+
+interface OLEdition {
+  title?: string
+  subtitle?: string
+  works?: { key: string }[]
+  authors?: { key: string }[]
+  covers?: number[]
+  publish_date?: string
+}
+
+async function getJson<T>(url: string, init?: RequestInit): Promise<T | null> {
+  try {
+    const res = await fetch(url, { headers: HEADERS, next: { revalidate: 604800 }, signal: AbortSignal.timeout(8000), ...init })
+    if (!res.ok) return null
+    return (await res.json()) as T
+  } catch {
+    return null
+  }
+}
+
+/** Open Library edition record: often present when the search index has no hit */
+async function olEdition(isbn: string): Promise<WorkCandidate | null> {
+  const ed = await getJson<OLEdition>(`https://openlibrary.org/isbn/${isbn}.json`)
+  if (!ed?.title) return null
+  const authorKey = ed.authors?.[0]?.key
+  const author = authorKey ? await getJson<{ name?: string }>(`https://openlibrary.org${authorKey}.json`) : null
+  const year = ed.publish_date?.match(/\d{4}/)?.[0]
+  const cover = ed.covers?.find((c) => c > 0)
+  return {
+    workId: ed.works?.[0]?.key?.replace('/works/', '') ?? null,
+    title: ed.title,
+    author: author?.name ?? '',
+    coverUrl: cover ? `https://covers.openlibrary.org/b/id/${cover}-M.jpg` : null,
+    year: year ? Number(year) : null,
+    isbn,
+  }
+}
+
+interface GoogleVolume {
+  volumeInfo?: {
+    title?: string
+    authors?: string[]
+    publishedDate?: string
+    imageLinks?: { thumbnail?: string }
+  }
+}
+
+/** Google Books: best coverage of Dutch ISBNs, but only with our own API key */
+async function googleBooks(isbn: string): Promise<WorkCandidate | null> {
+  const key = process.env.GOOGLE_BOOKS_API_KEY
+  if (!key) return null
+  const data = await getJson<{ items?: GoogleVolume[] }>(
+    `https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&maxResults=1&key=${encodeURIComponent(key)}`,
+  )
+  const v = data?.items?.[0]?.volumeInfo
+  if (!v?.title) return null
+  const year = v.publishedDate?.match(/\d{4}/)?.[0]
+  return {
+    workId: null,
+    title: v.title,
+    author: v.authors?.[0] ?? '',
+    coverUrl: v.imageLinks?.thumbnail?.replace(/^http:/, 'https:') ?? null,
+    year: year ? Number(year) : null,
+    isbn,
+  }
+}
+
+/**
+ * A book from its ISBN (scanned barcode). Open Library search first (gives
+ * the work), then the OL edition record, then Google Books if configured.
+ * Always returns the cover by ISBN as a fallback image.
+ */
+export async function lookupIsbn(input: string): Promise<WorkCandidate | null> {
+  const isbn = normalizeIsbn(input)
+  if (!isbn) return null
+  // The edition gives the title as printed (a Dutch translation, say); the
+  // search hit gives the work. Both at once.
+  const [edition, [hit]] = await Promise.all([olEdition(isbn), olSearch({ isbn }, 1)])
+  let found: WorkCandidate | null = null
+  if (edition) {
+    found = {
+      ...edition,
+      workId: edition.workId ?? hit?.workId ?? null,
+      author: edition.author || hit?.author || '',
+      coverUrl: edition.coverUrl ?? hit?.coverUrl ?? null,
+      year: edition.year ?? hit?.year ?? null,
+    }
+  } else if (hit) {
+    found = { ...hit, isbn }
+  } else {
+    found = await googleBooks(isbn)
+  }
+  if (!found) return null
+  return {
+    ...found,
+    coverUrl: found.coverUrl ?? `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false`,
+  }
 }

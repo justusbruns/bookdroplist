@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "copy-wasm": "node -e \"require('fs').mkdirSync('public/zxing',{recursive:true});require('fs').copyFileSync(require.resolve('zxing-wasm/reader/zxing_reader.wasm'),'public/zxing/zxing_reader.wasm')\"",
+    "predev": "npm run copy-wasm",
     "dev": "next dev --turbopack",
+    "prebuild": "npm run copy-wasm",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
@@ -13,6 +16,7 @@
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "2.120.0",
     "@types/uuid": "^10.0.0",
+    "barcode-detector": "^3.2.6",
     "leaflet": "1.9.4",
     "lucide-react": "1.90.0",
     "next": "16.5.1",

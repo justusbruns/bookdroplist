@@ -33,7 +33,9 @@ export const POST = handle(async (request: NextRequest, { params }: Ctx) => {
   }
 
   const books = parseBooks((await request.json()).books)
-  const bookIds = [...new Set(await upsertWorks(client, books))]
+  const saved = await upsertWorks(client, books)
+  const bookIds = saved.map((b) => b.bookId)
+  const isbnOf = new Map(saved.map((b) => [b.bookId, b.isbn]))
 
   const { data: existing } = await client.from('list_books').select('book_id, position').eq('list_id', list.id)
   const present = new Set((existing ?? []).map((e) => e.book_id))
@@ -44,7 +46,7 @@ export const POST = handle(async (request: NextRequest, { params }: Ctx) => {
 
   if (toAdd.length) {
     const { error } = await client.from('list_books').insert(
-      toAdd.map((bookId) => ({ list_id: list.id, book_id: bookId, position: position++, added_by: session.userId })),
+      toAdd.map((bookId) => ({ list_id: list.id, book_id: bookId, isbn: isbnOf.get(bookId) ?? null, position: position++, added_by: session.userId })),
     )
     if (error) {
       console.error('Add entries failed', error)
