@@ -21,6 +21,8 @@ export interface RecognizedBook extends WorkCandidate {
   readTitle: string
   readAuthor: string
   confidence: number
+  /** Runs off the edge of the photo */
+  cutOff?: boolean
 }
 
 /** A line from /api/recognize or /api/import: books as they are read, then each again once matched */

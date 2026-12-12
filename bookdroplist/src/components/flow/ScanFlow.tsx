@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowLeft, Check, ChevronDown, Loader2 } from 'lucide-react'
+import { ArrowLeft, Camera, Check, ChevronDown, Loader2 } from 'lucide-react'
 import CameraScanner, { type ScanResult } from './CameraScanner'
 import LinkSheet from './LinkSheet'
 import TypeSheet from './TypeSheet'
@@ -426,6 +426,15 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
           }
           onEdit={setEditing}
         />
+      )}
+
+      {!busy && items.some((i) => i.cutOff) && (
+        <p className="mt-3 flex items-start gap-2 rounded-md bg-secondary px-3 py-3 text-sm">
+          <Camera className="mt-0.5 size-4 shrink-0 text-primary" />
+          <span>
+            Een paar boeken vallen deels buiten de foto. Maak ook een foto van die kant, dan lees ik ze helemaal.
+          </span>
+        </p>
       )}
 
       {busy && (
