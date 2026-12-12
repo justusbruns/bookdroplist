@@ -7,6 +7,8 @@ import { getMyLists } from '@/lib/lists'
 import { bookCount } from '@/lib/text'
 import Avatar from '@/components/profile/Avatar'
 import NameForm from '@/components/profile/NameForm'
+import PublicPage from '@/components/profile/PublicPage'
+import { suggestHandle } from '@/lib/handle'
 import ThemeToggle from '@/components/ThemeToggle'
 
 export const metadata = { title: 'Profiel' }
@@ -17,7 +19,11 @@ export default async function ProfilePage() {
 
   const client = await db()
   const [{ data: me }, lists] = await Promise.all([
-    client.from('users').select('display_name').eq('id', session.userId).maybeSingle<{ display_name: string | null }>(),
+    client
+      .from('users')
+      .select('display_name, handle')
+      .eq('id', session.userId)
+      .maybeSingle<{ display_name: string | null; handle: string | null }>(),
     getMyLists(client, session.userId),
   ])
   const name = me?.display_name ?? null
@@ -35,6 +41,14 @@ export default async function ProfilePage() {
 
       <section className="card mt-8 p-5">
         <NameForm initial={name} />
+      </section>
+
+      <section className="card mt-4 p-5">
+        <PublicPage
+          initialHandle={me?.handle ?? null}
+          suggestion={suggestHandle(name ?? session.email)}
+          lists={lists.map((l) => ({ slug: l.slug, title: l.title, isPublic: l.isPublic }))}
+        />
       </section>
 
       <Link href="/" className="card mt-4 flex items-center gap-3 p-5 transition-colors hover:bg-muted/50">

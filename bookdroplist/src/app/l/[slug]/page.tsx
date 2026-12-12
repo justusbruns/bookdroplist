@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { cache } from 'react'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { MapPin, Pencil, Users, PartyPopper } from 'lucide-react'
 import { db } from '@/lib/api'
@@ -17,8 +18,15 @@ type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ nieuw?
 // cache(): generateMetadata and the page share one database round
 const load = cache(async function load(slug: string) {
   const sessionPromise = getSession()
-  const list = await getList(await db(), slug, sessionPromise.then((s) => s?.userId ?? null))
-  return { list, session: await sessionPromise }
+  const client = await db()
+  const list = await getList(client, slug, sessionPromise.then((s) => s?.userId ?? null))
+  // "van Sanne": only for public lists of someone with a public page
+  const { data: owner } = list?.isPublic
+    ? await client
+        .rpc('list_owner_profile', { p_list_id: list.id })
+        .maybeSingle<{ handle: string; display_name: string | null }>()
+    : { data: null }
+  return { list, owner, session: await sessionPromise }
 })
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -32,7 +40,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ListPage({ params, searchParams }: Props) {
   const { slug } = await params
   const { nieuw } = await searchParams
-  const { list, session } = await load(slug)
+  const { list, owner, session } = await load(slug)
   if (!list) notFound()
 
   const path = `/l/${list.slug}`
@@ -57,6 +65,11 @@ export default async function ListPage({ params, searchParams }: Props) {
       <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <h1 className="page-title">{list.title}</h1>
+          {owner && (
+            <Link href={`/${owner.handle}`} className="mt-1 inline-block text-sm text-muted-foreground hover:text-primary hover:underline">
+              van {owner.display_name ?? owner.handle}
+            </Link>
+          )}
           {list.description && <p className="page-subtitle max-w-2xl">{list.description}</p>}
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
             <StatusBadge status={list.defaultStatus} />

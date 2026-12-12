@@ -32,6 +32,7 @@ export default async function EditPage({ params }: { params: Promise<{ slug: str
               description: list.description,
               defaultStatus: list.defaultStatus,
               editMode: list.editMode,
+              isPublic: list.isPublic,
               locationKind: list.locationKind,
               locationName: list.locationName,
               hasLocation: list.latitude !== null,

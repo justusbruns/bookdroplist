@@ -28,6 +28,8 @@ export const PATCH = handle(async (request: NextRequest, { params }: Ctx) => {
     update.edit_mode = body.editMode
   }
 
+  if (typeof body.isPublic === 'boolean') update.is_public = body.isPublic
+
   if (body.location === null) {
     Object.assign(update, { public_latitude: null, public_longitude: null, location_name: null, city: null })
   } else if (body.location && typeof body.location === 'object') {

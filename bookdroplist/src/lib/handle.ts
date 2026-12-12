@@ -1,0 +1,27 @@
+// The handle of a public page, leesplank/<handle>. Kept in step with the
+// users_handle_format check in the database.
+
+const RESERVED = new Set([
+  'api', 'l', 'u', 'zoek', 'nieuw', 'mijn', 'profiel', 'inloggen', 'dashboard',
+  'admin', 'leesplank', 'over', 'help', 'privacy', 'voorwaarden', 'instellingen',
+])
+
+/** Why a handle can't be used, or null when it can */
+export function checkHandle(h: string): string | null {
+  if (h.length < 2 || h.length > 30) return 'Tussen 2 en 30 tekens'
+  if (!/^[a-z0-9][a-z0-9_-]+$/.test(h)) return 'Alleen kleine letters, cijfers, - en _'
+  if (RESERVED.has(h)) return 'Dit adres is niet beschikbaar'
+  return null
+}
+
+/** A starting suggestion from a name or email: "Sanne de Vries" → "sanne-de-vries" */
+export function suggestHandle(from: string): string {
+  return from
+    .split('@')[0]
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 30)
+}

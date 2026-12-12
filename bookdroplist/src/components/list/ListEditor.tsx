@@ -19,6 +19,7 @@ export interface EditorList {
   description: string | null
   defaultStatus: Status
   editMode: EditMode
+  isPublic: boolean
   locationKind: LocationKind
   locationName: string | null
   hasLocation: boolean

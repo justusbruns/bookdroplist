@@ -1,13 +1,9 @@
-import Link from 'next/link'
-import { Camera, MapPin, Users } from 'lucide-react'
+import { Camera } from 'lucide-react'
 import { db } from '@/lib/api'
 import { getMyLists } from '@/lib/lists'
 import type { SessionData } from '@/lib/session'
-import { bookCount } from '@/lib/text'
-import { timeAgo } from '@/lib/time'
 import type { IncomingRequest } from '@/lib/types'
-import BookCover from '../BookCover'
-import StatusBadge from '../StatusBadge'
+import ListCard from './ListCard'
 import RequestItem from '../RequestItem'
 import { LinkButton, buttonClass } from '../ui/Button'
 import PhotoButton from '../flow/PhotoButton'
@@ -50,25 +46,7 @@ export default async function MyLists({ session }: { session: SessionData }) {
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {lists.map((l) => (
             <li key={l.id}>
-              <Link href={`/l/${l.slug}`} className="card group block p-4 transition-shadow hover:shadow-md">
-                <div className="flex h-24 items-end gap-2 overflow-hidden">
-                  {l.covers.length ? (
-                    l.covers.map((c, i) => (
-                      <BookCover key={i} title={c.title} coverUrl={c.coverUrl} flat className="w-14 shrink-0" />
-                    ))
-                  ) : (
-                    <span className="text-sm text-muted-foreground">Nog leeg</span>
-                  )}
-                </div>
-                <h2 className="mt-4 line-clamp-1 font-serif text-lg font-semibold group-hover:text-primary">{l.title}</h2>
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                  <StatusBadge status={l.defaultStatus} />
-                  <span>{bookCount(l.bookCount)}</span>
-                  {l.locationName && <span className="inline-flex items-center gap-1"><MapPin className="size-3" />{l.locationName}</span>}
-                  {l.editMode === 'anyone_with_link' && <Users className="size-3" aria-label="Iedereen kan aanvullen" />}
-                </div>
-                {l.updatedAt && <p className="mt-2 text-xs text-muted-foreground">Bijgewerkt {timeAgo(l.updatedAt)}</p>}
-              </Link>
+              <ListCard list={l} mine />
             </li>
           ))}
         </ul>
