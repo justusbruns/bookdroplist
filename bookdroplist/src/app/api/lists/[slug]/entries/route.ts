@@ -1,18 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { addEntries, body, db, handle, ownList, HttpError, parseBooks, touchList, upsertWorks } from '@/lib/api'
-import { getList, toEditorEntry } from '@/lib/lists'
+import { addEntries, body, handle, ownList, parseBooks, touchList, upsertWorks } from '@/lib/api'
 
 type Ctx = { params: Promise<{ slug: string }> }
 
-// Entries of a list, in the shape the editor uses
-export const GET = handle(async (_request: NextRequest, { params }: Ctx) => {
-  const { slug } = await params
-  const list = await getList(await db(), slug, null)
-  if (!list) throw new HttpError(404, 'Lijst niet gevonden')
-  return NextResponse.json({ entries: list.entries.map(toEditorEntry) })
-})
-
-// Add books to a list (search, barcode or another photo)
+// Add books to a list (camera, plus tile)
 export const POST = handle(async (request: NextRequest, { params }: Ctx) => {
   const { slug } = await params
   const { client, session, listId } = await ownList(slug)

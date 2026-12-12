@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation'
 import { Trash2 } from 'lucide-react'
 import { Button, LinkButton } from '../ui/Button'
 import Alert from '../ui/Alert'
-import AddBooks from './editor/AddBooks'
 import ListDetailsForm from './editor/ListDetailsForm'
 import LocationSection from './editor/LocationSection'
 import EntryList from './editor/EntryList'
@@ -22,7 +21,7 @@ export interface EditorList {
   hasLocation: boolean
 }
 
-/** The owner's edit page: add and remove books, name, visibility and location */
+/** The owner's edit page: name, visibility, location and removing books. Adding happens on the list and with the camera. */
 export default function ListEditor({ list, entries: initial }: { list: EditorList; entries: EditorEntry[] }) {
   const router = useRouter()
   const [entries, setEntries] = useState(initial)
@@ -54,16 +53,6 @@ export default function ListEditor({ list, entries: initial }: { list: EditorLis
     <div className="space-y-10">
       {error && <Alert onClose={() => setError(null)}>{error}</Alert>}
       {notice && <Alert tone="notice" onClose={() => setNotice(null)}>{notice}</Alert>}
-
-      <AddBooks
-        slug={list.slug}
-        onError={setError}
-        onAdded={(fresh, message) => {
-          setEntries(fresh)
-          setNotice(message)
-          router.refresh()
-        }}
-      />
 
       <ListDetailsForm slug={list.slug} initial={list} onError={setError} />
       <LocationSection
