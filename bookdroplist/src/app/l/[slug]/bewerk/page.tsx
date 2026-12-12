@@ -34,7 +34,6 @@ export default async function EditPage({ params }: { params: Promise<{ slug: str
               locationKind: list.locationKind,
               locationName: list.locationName,
               hasLocation: list.latitude !== null,
-              sourceUrl: list.sourceUrl,
             }}
             entries={list.entries.map(toEditorEntry)}
           />

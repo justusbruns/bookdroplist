@@ -11,6 +11,9 @@ export interface BookItem {
   author: string
   coverUrl: string | null
   year: number | null
+  addedAt: string
+  addedBy: { name: string; handle: string | null } | null
+  source: { url: string; title: string | null } | null
 }
 
 /**

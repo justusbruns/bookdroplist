@@ -6,7 +6,7 @@ import { ExternalLink, MapPin, Pencil, PartyPopper, Plus } from 'lucide-react'
 import { db } from '@/lib/api'
 import { getSession } from '@/lib/session'
 import { describeList, getList } from '@/lib/lists'
-import { bookCount } from '@/lib/text'
+import { bookCount, hostOf } from '@/lib/text'
 import { timeAgo } from '@/lib/time'
 import ShareButton from '@/components/ShareButton'
 import ListBooks from '@/components/list/ListBooks'
@@ -70,20 +70,28 @@ export default async function ListPage({ params, searchParams }: Props) {
             </Link>
           )}
           {list.description && <p className="page-subtitle max-w-2xl">{list.description}</p>}
-          {list.sourceUrl && (
-            <a
-              href={list.sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer nofollow ugc"
-              className="mt-2 flex max-w-2xl items-center gap-1.5 text-sm text-muted-foreground hover:text-primary"
-            >
-              <ExternalLink className="size-3.5 shrink-0" />
-              <span className="shrink-0">Bron:</span>
-              <span className="min-w-0 truncate underline decoration-border underline-offset-2">
-                {list.sourceTitle ?? new URL(list.sourceUrl).hostname.replace(/^www\./, '')}
-              </span>
-              {list.sourceTitle && <span className="shrink-0 opacity-70">· {new URL(list.sourceUrl).hostname.replace(/^www\./, '')}</span>}
-            </a>
+          {list.sources.length > 0 && (
+            <ul className="mt-2 max-w-2xl space-y-1 text-sm text-muted-foreground">
+              {list.sources.slice(0, 5).map((source) => (
+                <li key={source.url}>
+                  <a
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow ugc"
+                    className="flex items-center gap-1.5 hover:text-primary"
+                  >
+                    <ExternalLink className="size-3.5 shrink-0" />
+                    <span className="min-w-0 truncate underline decoration-border underline-offset-2">
+                      {source.title ?? hostOf(source.url)}
+                    </span>
+                    <span className="shrink-0 opacity-70">
+                      {source.title && `· ${hostOf(source.url)} `}· {bookCount(source.count)}
+                    </span>
+                  </a>
+                </li>
+              ))}
+              {list.sources.length > 5 && <li className="pl-5">en nog {list.sources.length - 5} andere bronnen</li>}
+            </ul>
           )}
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
             <span>{bookCount(list.entries.length)}</span>

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { addEntries, authed, body, createList, handle, HttpError, parseBooks, parseSource, upsertWorks } from '@/lib/api'
+import { addEntries, authed, body, createList, handle, HttpError, parseBooks, upsertWorks } from '@/lib/api'
 
 // Create a list from the reviewed checklist
 export const POST = handle(async (request: NextRequest) => {
@@ -15,7 +15,6 @@ export const POST = handle(async (request: NextRequest) => {
   const list = await createList(client, {
     userId: session.userId,
     name: name || 'Mijn boeken',
-    source: parseSource(data.source),
   })
   await addEntries(client, list.id, saved, session.userId)
   return NextResponse.json({ slug: list.slug, count: saved.length })
