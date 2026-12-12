@@ -1,5 +1,6 @@
 'use client'
 
+import NextLink from 'next/link'
 import { useState, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, Copy, Link2, Loader2, RefreshCw, Share2, X } from 'lucide-react'
@@ -12,6 +13,7 @@ const noSubscribe = () => () => {}
 interface Member {
   userId: string
   name: string
+  handle: string | null
 }
 
 /**
@@ -152,7 +154,13 @@ export default function TeamSection({ slug, open: initialOpen, inviteToken, memb
           <ul className="mt-4 divide-y border-t">
             {members.map((m) => (
               <li key={m.userId} className="flex items-center gap-2 py-2 text-sm">
-                <span className="flex-1">{m.name}</span>
+                {m.handle ? (
+                  <NextLink href={`/${m.handle}`} className="flex-1 hover:text-primary hover:underline">
+                    {m.name}
+                  </NextLink>
+                ) : (
+                  <span className="flex-1">{m.name}</span>
+                )}
                 <button
                   type="button"
                   onClick={() => removeMember(m)}
