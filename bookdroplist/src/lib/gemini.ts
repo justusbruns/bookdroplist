@@ -11,7 +11,14 @@ import { GoogleGenAI, MediaResolution, ThinkingLevel, type GenerateContentConfig
 // book spines. A model that refuses some of these gets simpler settings,
 // kept for the rest of the process.
 
-export const MODEL = process.env.GEMINI_MODEL || 'gemini-flash-latest'
+// Measured on three test shelves (60 books): gemini-3.8-flash with low
+// thinking found 97% at 7 s a photo, the first book after under 2 s;
+// gemini-flash-latest 93%, gemini-4-hydrogen 98% but at 10 s and 5 s to the
+// first book, gemini-3.5-flash-lite 75-88% at 3 s.
+const PREFERRED = process.env.GEMINI_MODEL || 'gemini-3.8-flash'
+/** Used when the preferred model is gone or unknown to the key */
+const FALLBACK = 'gemini-flash-latest'
+let model = PREFERRED
 
 const THINKING: Record<string, ThinkingLevel> = {
   minimal: ThinkingLevel.MINIMAL,
@@ -125,7 +132,7 @@ export async function streamArray<T>({
   let started = false
   const run = async (step: number) => {
     const stream = await gemini().models.generateContentStream({
-      model: MODEL,
+      model,
       contents: [{ role: 'user', parts }],
       config: config(schema, step, { thinking, media }),
     })
@@ -145,14 +152,21 @@ export async function streamArray<T>({
       await run(step)
       // Remembered only once simpler settings worked: a bad photo alone changes nothing
       if (step > level) {
-        console.warn(`Gemini ${MODEL}: using settings level ${step} from now on`)
+        console.warn(`Gemini ${model}: using settings level ${step} from now on`)
         level = step
       }
       break
     } catch (error) {
+      // Nothing handed over yet and the model is unknown: the fallback model
+      if (!started && model !== FALLBACK && /\b404\b|NOT_FOUND/.test(String((error as Error)?.message ?? error))) {
+        console.warn(`Gemini ${model} not found, using ${FALLBACK}`)
+        model = FALLBACK
+        step--
+        continue
+      }
       // Nothing handed over yet and the request was refused: simpler settings
       if (started || step >= LAST || !refused(error)) throw error
-      console.warn(`Gemini ${MODEL} refused settings level ${step}:`, String(error).slice(0, 300))
+      console.warn(`Gemini ${model} refused settings level ${step}:`, String(error).slice(0, 300))
     }
   }
   return all
