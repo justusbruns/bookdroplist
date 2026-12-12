@@ -3,10 +3,9 @@
 import { useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Camera, Library, LogIn } from 'lucide-react'
+import { Camera, CircleUserRound, Library, LogIn } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import PhotoButton from './flow/PhotoButton'
-import Avatar from './profile/Avatar'
 
 /**
  * Mobile menu: a floating pill within thumb reach. Profile · new photo (filled;
@@ -39,7 +38,7 @@ export default function MobileTabBar({ email }: { email: string | null }) {
     >
       {email && (
         <Link href="/profiel" className={item(pathname.startsWith('/profiel'))} aria-label="Profiel" title="Profiel">
-          <Avatar email={email} className="size-7 text-xs" />
+          <CircleUserRound className="h-6 w-6" strokeWidth={1.6} />
         </Link>
       )}
       {signedIn ? (

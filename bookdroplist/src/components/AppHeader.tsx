@@ -1,9 +1,8 @@
 import Link from 'next/link'
-import { Library, LogIn, Plus } from 'lucide-react'
+import { CircleUserRound, Library, LogIn, Plus } from 'lucide-react'
 import { LinkButton } from './ui/Button'
 import MobileTabBar from './MobileTabBar'
 import Logo from './Logo'
-import Avatar from './profile/Avatar'
 
 /** Top bar, scrolls with the page: logo + wordmark; on desktop also the menu and profile. On phones the menu is the floating tab bar. */
 export default function AppHeader({ email }: { email: string | null }) {
@@ -28,7 +27,7 @@ export default function AppHeader({ email }: { email: string | null }) {
               title="Profiel"
               className="hidden size-11 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:order-last md:ml-2 md:grid"
             >
-              <Avatar email={email} className="size-9 text-sm" />
+              <CircleUserRound className="size-7 text-muted-foreground transition-colors hover:text-foreground" strokeWidth={1.6} />
             </Link>
           )}
           <nav className="hidden items-center gap-1 md:ml-auto md:flex" aria-label="Menu">
