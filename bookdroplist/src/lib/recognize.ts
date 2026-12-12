@@ -1,7 +1,7 @@
 import 'server-only'
 import sharp from 'sharp'
 import { resolveWork } from './works'
-import { normalize, repairTitle, sameTitle } from './text'
+import { normalize, repairTitle } from './text'
 import { streamArray } from './gemini'
 import type { RecognizedBook } from './types'
 
@@ -194,6 +194,36 @@ export function unmatched(r: Read, key: string): RecognizedBook {
 
 const MATCH_TIMEOUT = 9000
 
+/**
+ * How the title found relates to the title read. "same": one holds (nearly)
+ * all words of the other, so subtitles and cut-off reads fit. "other": they
+ * share words but differ, like another volume of a series ("Die Höhlenkinder
+ * im Steinhaus" against "Die Höhlenkinder im Heimlichen Grund"). "unrelated":
+ * no words in common, usually a translation found through its editions.
+ */
+export function titleFit(read: string, found: string): 'same' | 'other' | 'unrelated' {
+  if (!titleWords(read).length || !titleWords(found).length) return normalize(read) === normalize(found) ? 'same' : 'unrelated'
+  if (coverage(read, found) >= 0.8 || coverage(found, read) >= 0.8) return 'same'
+  return coverage(read, found) > 0 ? 'other' : 'unrelated'
+}
+
+const titleWords = (s: string) => normalize(s).split(' ').filter((w) => w.length > 2 && !VOLUME.test(w))
+
+/** The share of a's title words that are also in b */
+function coverage(a: string, b: string): number {
+  const wa = titleWords(a)
+  const wb = new Set(titleWords(b))
+  return wa.length ? wa.filter((w) => wb.has(w)).length / wa.length : 0
+}
+
+/**
+ * Nothing (right) found: the book as read. A clear read with an author stays
+ * ticked, since plenty of real books are in no catalogue; a vague one does not.
+ */
+function asRead(r: Read, key: string): RecognizedBook {
+  return { ...unmatched(r, key), confidence: r.author && r.confidence >= 0.9 ? r.confidence : Math.min(r.confidence, 0.5) }
+}
+
 /** Surname-level agreement between the author read and the author found */
 function authorAgrees(read: string, found: string): boolean {
   const a = normalize(read).split(' ').filter((w) => w.length > 2)
@@ -211,31 +241,37 @@ export async function matchRead(r: Read, key: string): Promise<RecognizedBook> {
     resolveWork(r.title, r.author || undefined),
     new Promise<null>((resolve) => setTimeout(() => resolve(null), MATCH_TIMEOUT)),
   ])
-  if (!work) return { ...unmatched(r, key), confidence: Math.min(r.confidence, 0.5) }
+  if (!work) return asRead(r, key)
 
-  const titleOk = sameTitle(work.title, r.title)
+  const fit = titleFit(r.title, work.title)
+  const titleOk = fit === 'same'
   const authorOk = !r.author || !work.author || authorAgrees(r.author, work.author)
   // "Summary of …", "Study guide": companions, not the book
   const companion = /^(summary|analysis|study guide|workbook|samenvatting)\b/i.test(work.title)
-  // Another author: another book. A different title with the same author is
-  // usually a translation (the search also matches edition titles); without
-  // an author to confirm it, it stays unticked.
-  if (!authorOk || companion) return { ...unmatched(r, key), confidence: Math.min(r.confidence, 0.5) }
+  // Another author: another book. A wholly different title with the same
+  // author is usually a translation (the search also matches edition titles);
+  // without an author to confirm it, it stays unticked.
+  // A title that shares words but differs is another book of the same author or series.
+  if (!authorOk || companion || fit === 'other') return asRead(r, key)
   const confidence = titleOk || r.author ? r.confidence : Math.min(r.confidence, 0.55)
   // Open Library often keeps all volumes as one work: a volume of its own
   // stays apart, as printed, so part 1 and part 2 are two books
   const volume = volumes(r.title)
-  const ownVolume = !!volume && volume !== volumes(work.title)
+  // An omnibus ("Im Heimlichen Grund / Im Pfahlbau / Im Steinhaus") found for
+  // one of its books: that book stands on the shelf, not the omnibus
+  const omnibus = work.title.split(/\s[/;]\s/).length > 1 && coverage(work.title, r.title) < 0.8
+  const ownVolume = (!!volume && volume !== volumes(work.title)) || omnibus
 
   return {
     key,
     workId: ownVolume ? null : work.workId,
     // A translation keeps the title as printed on this copy; the work id links them
-    title: titleOk && !ownVolume ? repairTitle(work.title, r.title) : r.title,
+    // The same words: as printed ("Auf großer Fahrt", not "Auf grosser fahrt")
+    title: titleOk && !ownVolume && normalize(work.title) !== normalize(r.title) ? repairTitle(work.title, r.title) : r.title,
     author: work.author || r.author,
-    coverUrl: work.coverUrl,
+    coverUrl: omnibus ? null : work.coverUrl,
     year: work.year,
-    isbn: work.isbn ?? null,
+    isbn: ownVolume ? null : (work.isbn ?? null),
     readTitle: r.title,
     readAuthor: r.author,
     confidence,
