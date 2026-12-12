@@ -38,7 +38,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className={`${geistSans.variable} ${crimson.variable} flex min-h-dvh flex-col antialiased`}>
-        <AppHeader signedIn={!!session} />
+        <AppHeader email={session?.email ?? null} />
         {children}
         <AppFooter />
       </body>

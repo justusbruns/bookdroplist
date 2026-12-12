@@ -32,6 +32,8 @@ export interface ListView {
   editMode: EditMode
   locationKind: LocationKind
   autoKind: AutoKind | null
+  /** Shown on the owner's public profile page */
+  isPublic: boolean
   /** Public coordinates: exact for public lists, ~500 m grid for private ones */
   latitude: number | null
   longitude: number | null
@@ -52,6 +54,7 @@ export interface ListSummary {
   editMode: EditMode
   autoKind: AutoKind | null
   locationName: string | null
+  isPublic: boolean
   updatedAt: string | null
   bookCount: number
   covers: { title: string; coverUrl: string | null }[]
@@ -59,7 +62,7 @@ export interface ListSummary {
 
 // Columns safe to send to any visitor
 const LIST_COLUMNS =
-  'id, share_url, name, description, user_id, default_status, edit_mode, location_kind, auto_kind, public_latitude, public_longitude, location_name, city, created_at, updated_at'
+  'id, share_url, name, description, user_id, default_status, edit_mode, location_kind, auto_kind, public_latitude, public_longitude, location_name, city, is_public, created_at, updated_at'
 
 type Db = SupabaseClient
 
@@ -77,6 +80,7 @@ interface ListRow {
   public_longitude: number | string | null
   location_name: string | null
   city: string | null
+  is_public: boolean | null
   created_at: string
   updated_at: string | null
 }
@@ -126,6 +130,7 @@ function mapList(row: ListRow, userId: string | null): Omit<ListView, 'entries'>
     latitude: num(row.public_latitude),
     longitude: num(row.public_longitude),
     locationName: row.location_name || row.city,
+    isPublic: !!row.is_public,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     isOwner,
@@ -192,12 +197,14 @@ export async function getList(
   return { ...list, entries: mapEntries(row.list_books ?? [], list.defaultStatus) }
 }
 
-export async function getMyLists(db: Db, userId: string): Promise<ListSummary[]> {
+export async function getMyLists(db: Db, userId: string, { publicOnly = false } = {}): Promise<ListSummary[]> {
   // Lists, book counts and up to four covers each, in one round trip
-  const { data: rows } = await db
+  let query = db
     .from('lists')
     .select(`${LIST_COLUMNS}, list_books(count), covers:list_books(position, book:books(title, cover_url))`)
     .eq('user_id', userId)
+  if (publicOnly) query = query.eq('is_public', true)
+  const { data: rows } = await query
     .order('updated_at', { ascending: false, nullsFirst: false })
     .order('position', { referencedTable: 'covers' })
     .limit(4, { referencedTable: 'covers' })
@@ -209,7 +216,7 @@ export async function getMyLists(db: Db, userId: string): Promise<ListSummary[]>
     >()
 
   return (rows ?? []).map((r) => {
-    const { id, slug, title, defaultStatus, locationKind, editMode, autoKind, locationName, updatedAt } = mapList(r, userId)
+    const { id, slug, title, defaultStatus, locationKind, editMode, autoKind, locationName, isPublic, updatedAt } = mapList(r, userId)
     return {
       id,
       slug,
@@ -219,6 +226,7 @@ export async function getMyLists(db: Db, userId: string): Promise<ListSummary[]>
       editMode,
       autoKind,
       locationName,
+      isPublic,
       updatedAt,
       bookCount: r.list_books?.[0]?.count ?? 0,
       covers: (r.covers ?? []).flatMap((c) => (c.book ? [{ title: c.book.title, coverUrl: c.book.cover_url }] : [])),

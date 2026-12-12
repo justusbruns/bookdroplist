@@ -28,7 +28,8 @@ export default function RequestItem({ r }: { r: IncomingRequest }) {
       <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
           <p className="text-sm">
-            <span className="font-medium">{r.requester_email}</span>
+            <span className="font-medium">{r.requester_name ?? r.requester_email}</span>
+            {r.requester_name && <span className="text-muted-foreground"> · {r.requester_email}</span>}
             <span className="text-muted-foreground"> · {timeAgo(r.created_at)}</span>
           </p>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">

@@ -1,0 +1,77 @@
+import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { ChevronRight, Library, LogOut } from 'lucide-react'
+import { getSession } from '@/lib/session'
+import { db } from '@/lib/api'
+import { getMyLists } from '@/lib/lists'
+import { bookCount } from '@/lib/text'
+import Avatar from '@/components/profile/Avatar'
+import NameForm from '@/components/profile/NameForm'
+import PublicPage from '@/components/profile/PublicPage'
+import { suggestHandle } from '@/lib/handle'
+import ThemeToggle from '@/components/ThemeToggle'
+
+export const metadata = { title: 'Profiel' }
+
+export default async function ProfilePage() {
+  const session = await getSession()
+  if (!session) redirect('/inloggen?next=/profiel')
+
+  const client = await db()
+  const [{ data: me }, lists] = await Promise.all([
+    client
+      .from('users')
+      .select('display_name, handle')
+      .eq('id', session.userId)
+      .maybeSingle<{ display_name: string | null; handle: string | null }>(),
+    getMyLists(client, session.userId),
+  ])
+  const name = me?.display_name ?? null
+  const books = lists.reduce((n, l) => n + l.bookCount, 0)
+
+  return (
+    <main className="page-main mx-auto max-w-xl">
+      <div className="flex items-center gap-4">
+        <Avatar name={name} email={session.email} className="size-16 text-2xl" />
+        <div className="min-w-0">
+          <h1 className="page-title truncate">{name ?? 'Profiel'}</h1>
+          <p className="truncate text-sm text-muted-foreground">{session.email}</p>
+        </div>
+      </div>
+
+      <section className="card mt-8 p-5">
+        <NameForm initial={name} />
+      </section>
+
+      <section className="card mt-4 p-5">
+        <PublicPage
+          initialHandle={me?.handle ?? null}
+          suggestion={suggestHandle(name ?? session.email)}
+          lists={lists.map((l) => ({ slug: l.slug, title: l.title, isPublic: l.isPublic }))}
+        />
+      </section>
+
+      <Link href="/" className="card mt-4 flex items-center gap-3 p-5 transition-colors hover:bg-muted/50">
+        <Library className="size-5 text-primary" />
+        <span className="flex-1">
+          <span className="block font-medium">Mijn lijsten</span>
+          <span className="text-sm text-muted-foreground">
+            {lists.length === 1 ? '1 lijst' : `${lists.length} lijsten`} · {bookCount(books)}
+          </span>
+        </span>
+        <ChevronRight className="size-5 text-muted-foreground" />
+      </Link>
+
+      <section className="card mt-4 flex items-center justify-between gap-3 p-5">
+        <span className="font-medium">Weergave</span>
+        <ThemeToggle className="-mr-3" />
+      </section>
+
+      <form action="/api/auth/logout" method="post" className="mt-8">
+        <button className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-md border border-input text-sm font-medium text-destructive hover:bg-destructive/5">
+          <LogOut className="size-4" /> Uitloggen
+        </button>
+      </form>
+    </main>
+  )
+}

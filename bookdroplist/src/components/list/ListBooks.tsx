@@ -64,7 +64,7 @@ export default function ListBooks({
         )}
       </ul>
       {open && (
-        <BookSheet entry={open} isOwner={isOwner} signedIn={signedIn} loginPath={loginPath} onClose={() => setOpen(null)} />
+        <BookSheet entry={open} isOwner={isOwner} canEdit={canAdd} signedIn={signedIn} loginPath={loginPath} onClose={() => setOpen(null)} />
       )}
     </>
   )

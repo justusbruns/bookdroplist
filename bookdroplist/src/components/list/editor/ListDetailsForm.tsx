@@ -19,7 +19,7 @@ export default function ListDetailsForm({
   onError,
 }: {
   slug: string
-  initial: { title: string; description: string | null; editMode: EditMode }
+  initial: { title: string; description: string | null; editMode: EditMode; isPublic: boolean }
   defaultStatus: Status
   onDefaultStatus: (s: Status) => void
   /** Automatic lists ("Heb ik", "Gezocht") keep their status */
@@ -30,6 +30,7 @@ export default function ListDetailsForm({
   const [title, setTitle] = useState(initial.title)
   const [description, setDescription] = useState(initial.description ?? '')
   const [openEdit, setOpenEdit] = useState(initial.editMode === 'anyone_with_link')
+  const [isPublic, setIsPublic] = useState(initial.isPublic)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
@@ -45,6 +46,7 @@ export default function ListDetailsForm({
           description: description.trim() || null,
           defaultStatus,
           editMode: openEdit ? 'anyone_with_link' : 'owner',
+          isPublic,
         },
       })
       setSaved(true)
@@ -84,6 +86,13 @@ export default function ListDetailsForm({
           <StatusPicker value={defaultStatus} onChange={onDefaultStatus} />
         </div>
       )}
+      <label className="flex cursor-pointer items-start gap-3 rounded-lg border bg-card p-3">
+        <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} className="mt-0.5 size-5 accent-primary" />
+        <span className="text-sm">
+          <span className="font-medium">Op mijn profielpagina</span>
+          <span className="block text-muted-foreground">Iedereen ziet deze lijst op je openbare pagina. Zonder vinkje vindt alleen wie de link heeft hem.</span>
+        </span>
+      </label>
       <label className="flex cursor-pointer items-start gap-3 rounded-lg border bg-card p-3">
         <input type="checkbox" checked={openEdit} onChange={(e) => setOpenEdit(e.target.checked)} className="mt-0.5 size-5 accent-primary" />
         <span className="text-sm">

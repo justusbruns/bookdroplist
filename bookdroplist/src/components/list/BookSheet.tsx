@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { BookmarkPlus, Check, Heart, Loader2, MessageCircle } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { BookmarkPlus, Check, Heart, Loader2, MessageCircle, Trash2 } from 'lucide-react'
 import BookCover from '../BookCover'
 import StatusBadge from '../StatusBadge'
 import { Button } from '../ui/Button'
@@ -21,14 +22,17 @@ const DEFAULT_ASK: Record<Status, string> = {
   give: 'Ik kom dit boek graag ophalen.',
 }
 
-/** Details of one book, with Vraag aan and Heb ik / Wil ik */
-export default function BookSheet({ entry, isOwner, signedIn, loginPath, onClose }: {
+/** Details of one book, with Vraag aan and Heb ik / Wil ik; whoever may edit the list can take it off */
+export default function BookSheet({ entry, isOwner, canEdit, signedIn, loginPath, onClose }: {
   entry: BookItem
   isOwner: boolean
+  canEdit: boolean
   signedIn: boolean
   loginPath: string
   onClose: () => void
 }) {
+  const router = useRouter()
+  const [removing, setRemoving] = useState<'ask' | 'busy' | null>(null)
   const [added, setAdded] = useState<null | { kind: AutoKind; slug: string }>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [asking, setAsking] = useState(false)
@@ -71,6 +75,19 @@ export default function BookSheet({ entry, isOwner, signedIn, loginPath, onClose
       await api('/api/requests', { method: 'POST', body: { entryId: entry.id, message } })
       setSent(true)
     })
+
+  async function remove() {
+    setRemoving('busy')
+    setError(null)
+    try {
+      await api(`/api/entries/${entry.id}`, { method: 'DELETE' })
+      onClose()
+      router.refresh()
+    } catch (err) {
+      setError(errorText(err, 'Weghalen lukte niet'))
+      setRemoving(null)
+    }
+  }
 
   const defaultAsk = DEFAULT_ASK[entry.status]
 
@@ -140,6 +157,26 @@ export default function BookSheet({ entry, isOwner, signedIn, loginPath, onClose
             </div>
           )}
         </>
+      )}
+
+      {canEdit && (
+        <div className="mt-5 border-t pt-4">
+          {removing ? (
+            <div className="flex items-center gap-2">
+              <p className="flex-1 text-sm">Uit deze lijst halen?</p>
+              <Button variant="ghost" onClick={() => setRemoving(null)} disabled={removing === 'busy'}>
+                Nee
+              </Button>
+              <Button variant="destructive" onClick={remove} disabled={removing === 'busy'}>
+                {removing === 'busy' ? <Loader2 className="animate-spin" /> : <Trash2 />} Weghalen
+              </Button>
+            </div>
+          ) : (
+            <Button variant="ghost" className="w-full text-destructive hover:text-destructive" onClick={() => setRemoving('ask')}>
+              <Trash2 /> Uit deze lijst halen
+            </Button>
+          )}
+        </div>
       )}
     </Sheet>
   )
