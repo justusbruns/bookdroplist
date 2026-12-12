@@ -74,9 +74,6 @@ export default async function MyLists({ session }: { session: SessionData }) {
         </ul>
       )}
 
-      <form action="/api/auth/logout" method="post" className="mt-12 text-center">
-        <button className="text-sm text-muted-foreground hover:text-foreground hover:underline">Uitloggen</button>
-      </form>
     </main>
   )
 }

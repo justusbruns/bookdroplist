@@ -65,6 +65,7 @@ export interface IncomingRequest {
   created_at: string
   handled_at: string | null
   requester_email: string
+  requester_name: string | null
   list_slug: string
   list_name: string
   book_title: string
