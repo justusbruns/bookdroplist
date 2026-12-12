@@ -37,3 +37,6 @@ export interface EditorEntry {
   author: string
   coverUrl: string | null
 }
+
+/** A list's short description, shown with its name: one line, like a tweet */
+export const DESCRIPTION_MAX = 140

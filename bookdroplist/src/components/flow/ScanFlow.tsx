@@ -16,6 +16,7 @@ import { takePendingPhotos } from '@/lib/pendingPhotos'
 import { cn } from '@/lib/cn'
 import { bookCount } from '@/lib/text'
 import type { RecognizeEvent, RecognizedBook, WorkCandidate } from '@/lib/types'
+import DescriptionInput from '../list/DescriptionInput'
 
 type Step = 'pick' | 'reading' | 'review' | 'saving'
 
@@ -97,6 +98,7 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
   const [step, setStep] = useState<Step>('pick')
   const [items, setItems] = useState<ChecklistItem[]>([])
   const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [camera, setCamera] = useState<'shelf' | 'codes' | null>(null)
@@ -235,7 +237,7 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
         slug = (
           await api<{ slug: string }>('/api/lists', {
             method: 'POST',
-            body: { title: title.trim() || undefined, books: chunks.shift() },
+            body: { title: title.trim() || undefined, description, books: chunks.shift() },
           })
         ).slug
       }
@@ -380,6 +382,7 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
           if (items.length && !confirm('Alles wissen en opnieuw beginnen?')) return
           setItems([])
           setTitle('')
+          setDescription('')
           setStep('pick')
         }}
         className="-ml-2 mb-2 inline-flex h-11 items-center gap-1 px-2 text-sm text-muted-foreground hover:text-foreground"
@@ -454,6 +457,8 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
           <div>
             <label htmlFor="list-title" className="section-title block">Naam van de nieuwe lijst</label>
             <input id="list-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Mijn boeken" className="input mt-2" maxLength={120} />
+            <label htmlFor="list-description" className="sr-only">Korte beschrijving (optioneel)</label>
+            <DescriptionInput id="list-description" value={description} onChange={setDescription} className="mt-2" />
           </div>
         )}
       </section>

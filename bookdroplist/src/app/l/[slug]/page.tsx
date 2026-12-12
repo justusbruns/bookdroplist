@@ -125,10 +125,10 @@ export default async function ListPage({ params, searchParams }: Props) {
           <Lightbulb className="size-6 shrink-0 text-primary" />
           <div className="flex-1 text-sm">
             <p className="font-medium">Tips welkom</p>
-            <p className="text-foreground/70">Iedereen mag boeken aan deze lijst toevoegen. Je naam staat erbij.</p>
+            <p className="text-foreground/70">Iedereen met een account mag boeken aan deze lijst toevoegen. Je naam staat erbij.</p>
           </div>
           <LinkButton href={`/nieuw?naar=${list.slug}`} size="sm">
-            <Plus /> {signedIn ? 'Voeg een boek toe' : 'Log in en voeg toe'}
+            <Plus /> {signedIn ? 'Voeg een boek toe' : 'Log in om toe te voegen'}
           </LinkButton>
         </div>
       )}

@@ -2,7 +2,7 @@
 // users_handle_format check in the database.
 
 const RESERVED = new Set([
-  'api', 'l', 'u', 'mee', 'zoek', 'nieuw', 'mijn', 'profiel', 'inloggen', 'dashboard',
+  'api', 'l', 'u', 'mee', 'ontdek', 'zoek', 'nieuw', 'mijn', 'profiel', 'inloggen', 'dashboard',
   'admin', 'leesplank', 'over', 'help', 'privacy', 'voorwaarden', 'instellingen',
 ])
 

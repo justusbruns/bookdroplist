@@ -9,8 +9,8 @@ import { ADD_WAYS, type AddWay } from './flow/addOptions'
 import { setPendingPhotos } from '@/lib/pendingPhotos'
 
 /**
- * Mobile menu: a floating pill within thumb reach. Profile · plus · my lists,
- * or for visitors plus · sign in. The plus fans out the four ways to add
+ * Mobile menu: a floating pill within thumb reach, as in Chef Amai: library
+ * (my lists and Ontdekken) · plus · profile, or sign in for visitors. The plus fans out the four ways to add
  * books; on a list page they add to that list. Icons only; labels as aria-label.
  */
 export default function MobileTabBar({ email }: { email: string | null }) {
@@ -98,11 +98,14 @@ export default function MobileTabBar({ email }: { email: string | null }) {
         className="fixed left-1/2 z-50 flex -translate-x-1/2 items-center gap-6 rounded-full border border-border bg-card/90 px-6 py-1 shadow-lg backdrop-blur-md md:hidden"
         style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
       >
-        {email && (
-          <Link href="/profiel" className={item(pathname.startsWith('/profiel'))} aria-label="Profiel" title="Profiel">
-            <User className="h-6 w-6" strokeWidth={1.6} />
-          </Link>
-        )}
+        <Link
+          href={signedIn ? '/' : '/ontdek'}
+          className={item(pathname === '/' || pathname.startsWith('/ontdek'))}
+          aria-label="Bibliotheek"
+          title="Bibliotheek"
+        >
+          <Library className="h-6 w-6" strokeWidth={1.6} />
+        </Link>
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
@@ -114,8 +117,8 @@ export default function MobileTabBar({ email }: { email: string | null }) {
           <Plus className={cn('h-6 w-6 transition-transform duration-200', open && 'rotate-45')} strokeWidth={2.2} />
         </button>
         {signedIn ? (
-          <Link href="/" className={item(pathname === '/')} aria-label="Mijn lijsten" title="Mijn lijsten">
-            <Library className="h-6 w-6" strokeWidth={1.6} />
+          <Link href="/profiel" className={item(pathname.startsWith('/profiel'))} aria-label="Profiel" title="Profiel">
+            <User className="h-6 w-6" strokeWidth={1.6} />
           </Link>
         ) : (
           <Link href="/inloggen" className={item(pathname.startsWith('/inloggen'))} aria-label="Inloggen" title="Inloggen">

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Check, Loader2 } from 'lucide-react'
 import { Button } from '../../ui/Button'
 import { api, errorText } from '@/lib/client'
+import DescriptionInput from '../DescriptionInput'
 
 /** Name, description and whether the list shows on the profile page */
 export default function ListDetailsForm({
@@ -55,17 +56,9 @@ export default function ListDetailsForm({
       </div>
       <div>
         <label htmlFor="desc" className="mb-1 block text-sm font-medium">
-          Beschrijving <span className="font-normal text-muted-foreground">(optioneel)</span>
+          Korte beschrijving <span className="font-normal text-muted-foreground">(optioneel)</span>
         </label>
-        <textarea
-          id="desc"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          className="input h-auto py-2"
-          rows={2}
-          maxLength={1000}
-          placeholder="Bijvoorbeeld: de kast in de woonkamer"
-        />
+        <DescriptionInput id="desc" value={description} onChange={setDescription} />
       </div>
       <label className="flex cursor-pointer items-start gap-3 rounded-lg border bg-card p-3">
         <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} className="mt-0.5 size-5 accent-primary" />

@@ -1,11 +1,11 @@
 import Link from 'next/link'
-import { Globe, MapPin, Users } from 'lucide-react'
+import { Globe, Lightbulb, MapPin, Users } from 'lucide-react'
 import BookCover from '../BookCover'
 import type { ListSummary } from '@/lib/lists'
 import { bookCount } from '@/lib/text'
 import { timeAgo } from '@/lib/time'
 
-/** A list as a card: a row of covers, name and count */
+/** A list as a card: a row of covers, name, short description and count */
 export default function ListCard({ list: l, mine = false }: { list: ListSummary; mine?: boolean }) {
   return (
     <Link href={`/l/${l.slug}`} className="card group block p-4 transition-shadow hover:shadow-md">
@@ -17,6 +17,8 @@ export default function ListCard({ list: l, mine = false }: { list: ListSummary;
         )}
       </div>
       <h2 className="mt-4 line-clamp-1 font-serif text-lg font-semibold group-hover:text-primary">{l.title}</h2>
+      {l.owner && <p className="text-xs text-muted-foreground">van {l.owner.name}</p>}
+      {l.description && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{l.description}</p>}
       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span>{bookCount(l.bookCount)}</span>
         {l.locationName && (
@@ -26,6 +28,11 @@ export default function ListCard({ list: l, mine = false }: { list: ListSummary;
           </span>
         )}
         {mine && l.isPublic && <Globe className="size-3" aria-label="Op je profielpagina" />}
+        {l.open && (
+          <span className="inline-flex items-center gap-1 text-primary">
+            <Lightbulb className="size-3" /> Tips welkom
+          </span>
+        )}
         {mine && l.shared && (
           <span className="inline-flex items-center gap-1">
             <Users className="size-3" /> Samen

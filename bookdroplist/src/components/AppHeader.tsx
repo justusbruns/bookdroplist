@@ -4,7 +4,7 @@ import { LinkButton } from './ui/Button'
 import MobileTabBar from './MobileTabBar'
 import Logo from './Logo'
 
-/** Top bar, scrolls with the page: logo + wordmark; on desktop also the menu and profile. On phones the menu is the floating tab bar. */
+/** Top bar, scrolls with the page: logo + wordmark; on desktop the library on the left, adding and the profile on the right. On phones the menu is the floating tab bar. */
 export default function AppHeader({ email }: { email: string | null }) {
   const signedIn = !!email
   return (
@@ -20,30 +20,30 @@ export default function AppHeader({ email }: { email: string | null }) {
             Leesplank
           </Link>
 
-          {email && (
-            <Link
-              href="/profiel"
-              aria-label="Profiel"
-              title="Profiel"
-              className="hidden size-11 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:order-last md:ml-2 md:grid"
-            >
-              <User className="size-7 text-muted-foreground transition-colors hover:text-foreground" strokeWidth={1.6} />
-            </Link>
-          )}
-          <nav className="hidden items-center gap-1 md:ml-auto md:flex" aria-label="Menu">
+          <nav className="hidden items-center gap-1 md:ml-4 md:flex" aria-label="Menu">
+            <LinkButton href={signedIn ? '/' : '/ontdek'} variant="ghost">
+              <Library /> Bibliotheek
+            </LinkButton>
+          </nav>
+          <div className="hidden items-center gap-2 md:ml-auto md:flex">
+            <LinkButton href="/nieuw">
+              <Plus /> Boeken toevoegen
+            </LinkButton>
             {signedIn ? (
-              <LinkButton href="/" variant="ghost">
-                <Library /> Mijn lijsten
-              </LinkButton>
+              <Link
+                href="/profiel"
+                aria-label="Profiel"
+                title="Profiel"
+                className="grid size-11 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <User className="size-7 text-muted-foreground transition-colors hover:text-foreground" strokeWidth={1.6} />
+              </Link>
             ) : (
               <LinkButton href="/inloggen" variant="ghost">
                 <LogIn /> Inloggen
               </LinkButton>
             )}
-            <LinkButton href="/nieuw" className="ml-2">
-              <Plus /> Boeken toevoegen
-            </LinkButton>
-          </nav>
+          </div>
         </div>
       </header>
       <MobileTabBar email={email} />
