@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Dark mode follows the .dark class on <html> (set before paint, see lib/theme.ts) */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
  * Leesplank design system: the single source of truth for styling, in the
  * style of Chef Amai with the blue of the logo as accent.
@@ -49,6 +52,45 @@
   --status-want: 271 70% 52%;
 
   --radius: 0.5rem;
+}
+
+
+/* Dark: deep blue-grey surfaces, the same logo blue a touch lighter for contrast */
+.dark {
+  --background: 222 25% 8%;
+  --foreground: 220 14% 92%;
+
+  --card: 222 22% 12%;
+  --card-foreground: 220 14% 92%;
+
+  --primary: 221 95% 60%;
+  --primary-strong: 221 97% 53%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 221 45% 18%;
+  --secondary-foreground: 221 95% 78%;
+
+  --muted: 222 18% 17%;
+  --muted-foreground: 218 11% 65%;
+
+  --accent: 221 40% 22%;
+  --accent-foreground: 221 95% 82%;
+
+  --destructive: 0 72% 58%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 222 16% 21%;
+  --input: 222 16% 26%;
+  --ring: 221 95% 60%;
+
+  --success: 152 55% 52%;
+  --warning: 38 92% 58%;
+
+  --status-have: 218 14% 68%;
+  --status-lend: 221 95% 66%;
+  --status-sell: 32 95% 60%;
+  --status-give: 152 55% 52%;
+  --status-want: 271 80% 72%;
 }
 
 @theme inline {
@@ -291,4 +333,25 @@
 
 .perspective-1000 {
   perspective: 1000px;
+}
+
+/* The OpenStreetMap tiles in dark mode: inverted, with the colours turned back */
+.dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+}
+.dark .leaflet-container {
+  background: hsl(var(--muted));
+}
+.dark .leaflet-popup-content-wrapper,
+.dark .leaflet-popup-tip {
+  background: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+}
+.dark .leaflet-control-attribution {
+  background: hsl(var(--card) / 0.8) !important;
+  color: hsl(var(--muted-foreground));
+}
+.dark .leaflet-control-attribution a,
+.dark .leaflet-popup-content a {
+  color: hsl(var(--primary));
 }
