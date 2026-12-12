@@ -414,6 +414,29 @@ export async function fromText(text: string, title: string | null = null): Promi
   return { title, reads: dedupeReads(reads), isbns }
 }
 
+/**
+ * Titles typed one per line, optionally with the author after a dash
+ * ("Titel - Schrijver"). No reading needed: each line is
+ * looked up as it is. Lines with an ISBN go by the ISBN.
+ */
+export function fromTitles(text: string): Source {
+  const isbns = findIsbns(text)
+  const reads: Read[] = []
+  for (const raw of text.split(/\r?\n/)) {
+    // Bullets and numbering from a copied list
+    const line = raw.replace(/^\s*(?:[-*•·–]|\d{1,3}[.)])\s*/, '').replace(/\s+/g, ' ').trim().slice(0, 200)
+    if (line.length < 2 || findIsbns(line).length) continue
+    const split = line.match(/^(.+?)\s+[-–—|]\s+([^-–—|]+)$/i)
+    reads.push(
+      split
+        ? { title: split[1].replace(/^["“'‘]|["”'’]$/g, '').trim(), author: split[2].trim(), confidence: 0.9 }
+        : { title: line.replace(/^["“'‘]|["”'’]$/g, ''), author: '', confidence: 0.9 },
+    )
+  }
+  if (!reads.length && !isbns.length) throw new ImportError('Typ een titel per regel')
+  return { title: null, reads: dedupeReads(reads).slice(0, 150), isbns }
+}
+
 export async function fromUrl(url: URL): Promise<Source> {
   const special = (await goodreadsShelf(url)) ?? (await openLibraryList(url))
   if (special) return { ...special, url: url.href, reads: dedupeReads(special.reads) }
