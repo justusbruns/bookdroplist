@@ -1,5 +1,11 @@
+'use client'
+
 import { X } from 'lucide-react'
 import { cn } from '@/lib/cn'
+import { messages } from '@/lib/i18n'
+import { useT } from '../i18n/LocaleProvider'
+
+const m = messages({ close: 'Sluiten' }, { close: 'Close' })
 
 /** A message bar: an error, or a notice after something worked */
 export default function Alert({
@@ -13,6 +19,7 @@ export default function Alert({
   className?: string
   children: React.ReactNode
 }) {
+  const t = useT(m)
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
@@ -24,7 +31,7 @@ export default function Alert({
     >
       <p>{children}</p>
       {onClose && (
-        <button type="button" onClick={onClose} aria-label="Sluiten" className="shrink-0">
+        <button type="button" onClick={onClose} aria-label={t.close} className="shrink-0">
           <X className="size-4" />
         </button>
       )}

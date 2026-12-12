@@ -4,6 +4,13 @@ import { useState } from 'react'
 import GeneratedBookCover from './GeneratedBookCover'
 import { cn } from '@/lib/cn'
 import { coverSrc } from '@/lib/cover'
+import { messages } from '@/lib/i18n'
+import { useT } from './i18n/LocaleProvider'
+
+const m = messages(
+  { coverOf: (title: string) => `Omslag van ${title}` },
+  { coverOf: (title: string) => `Cover of ${title}` },
+)
 
 /**
  * A book cover with the realistic 3D effect (slight turn, spine crease, deep
@@ -23,6 +30,7 @@ export default function BookCover({
   /** Without the 3D turn, e.g. for small thumbnails */
   flat?: boolean
 }) {
+  const t = useT(m)
   const [failed, setFailed] = useState(false)
   const showImage = !!coverUrl && !failed
 
@@ -33,7 +41,7 @@ export default function BookCover({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={coverSrc(coverUrl!)}
-            alt={`Omslag van ${title}`}
+            alt={t.coverOf(title)}
             loading="lazy"
             decoding="async"
             onError={() => setFailed(true)}

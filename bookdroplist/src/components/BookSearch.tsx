@@ -5,12 +5,27 @@ import { Search, Plus, Loader2 } from 'lucide-react'
 import BookCover from './BookCover'
 import { api } from '@/lib/client'
 import type { WorkCandidate } from '@/lib/types'
+import { messages } from '@/lib/i18n'
+import { useT } from './i18n/LocaleProvider'
+
+const m = messages(
+  {
+    placeholder: 'Titel, schrijver of ISBN',
+    search: 'Zoek een boek',
+    addTyped: (q: string) => `Voeg “${q}” toe zoals getypt`,
+  },
+  {
+    placeholder: 'Title, author or ISBN',
+    search: 'Search for a book',
+    addTyped: (q: string) => `Add “${q}” as typed`,
+  },
+)
 
 /** Search Open Library, Google Books and Inventaire by title, author or ISBN and pick a book */
 export default function BookSearch({
   onPick,
   autoFocus = false,
-  placeholder = 'Titel, schrijver of ISBN',
+  placeholder,
   initialQuery = '',
 }: {
   onPick: (w: WorkCandidate) => void
@@ -19,6 +34,7 @@ export default function BookSearch({
   /** Search for this straight away, e.g. what was read from the spine */
   initialQuery?: string
 }) {
+  const t = useT(m)
   const [q, setQ] = useState(initialQuery)
   const [results, setResults] = useState<WorkCandidate[]>([])
   const [loading, setLoading] = useState(false)
@@ -62,9 +78,9 @@ export default function BookSearch({
           autoFocus={autoFocus}
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder={placeholder}
+          placeholder={placeholder ?? t.placeholder}
           className="input pl-9"
-          aria-label="Zoek een boek"
+          aria-label={t.search}
           type="search"
           enterKeyHint="search"
           autoComplete="off"
@@ -98,7 +114,7 @@ export default function BookSearch({
                 onClick={() => pick({ workId: null, title: manual, author: '', coverUrl: null, year: null })}
                 className="flex min-h-12 w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-primary hover:bg-muted"
               >
-                <Plus className="size-4" /> Voeg &ldquo;{manual}&rdquo; toe zoals getypt
+                <Plus className="size-4" /> {t.addTyped(manual)}
               </button>
             </li>
           )}

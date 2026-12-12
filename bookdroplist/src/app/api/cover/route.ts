@@ -1,5 +1,9 @@
 import { NextRequest } from 'next/server'
 import { isCoverHost } from '@/lib/cover'
+import { messages } from '@/lib/i18n'
+import { getT } from '@/lib/locale'
+
+const m = messages({ noUrl: 'Geen adres', unknownSource: 'Onbekende bron' }, { noUrl: 'No address', unknownSource: 'Unknown source' })
 
 const MAX_BYTES = 3_000_000
 const YEAR = 31_536_000
@@ -18,9 +22,9 @@ export async function GET(request: NextRequest) {
   try {
     url = new URL(request.nextUrl.searchParams.get('u') ?? '')
   } catch {
-    return new Response('Geen adres', { status: 400 })
+    return new Response((await getT(m)).noUrl, { status: 400 })
   }
-  if (!isCoverHost(url.hostname)) return new Response('Onbekende bron', { status: 400 })
+  if (!isCoverHost(url.hostname)) return new Response((await getT(m)).unknownSource, { status: 400 })
   url.protocol = 'https:'
 
   try {

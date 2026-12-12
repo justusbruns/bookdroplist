@@ -1,7 +1,25 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { unstable_rethrow } from 'next/navigation'
 import { bookCount } from './text'
+import { messages, type Locale } from './i18n'
+import { getLocale } from './locale'
 import type { EditorEntry, LocationKind } from './types'
+
+const m = messages(
+  { someone: 'Iemand', someoneLower: 'iemand', you: 'jou' },
+  { someone: 'Someone', someoneLower: 'someone', you: 'you' },
+)
+
+/** The visitor's language for names like "Iemand"; Dutch outside a request */
+async function nameLocale(): Promise<Locale> {
+  try {
+    return await getLocale()
+  } catch (error) {
+    unstable_rethrow(error)
+    return 'nl'
+  }
+}
 
 export interface EntryView {
   id: string
@@ -187,8 +205,8 @@ export function toEditorEntry(e: EntryView): EditorEntry {
 }
 
 /** "12 boeken · Oost, Amsterdam": for link previews */
-export function describeList(list: ListView): string {
-  return [bookCount(list.entries.length), list.locationName].filter(Boolean).join(' · ')
+export function describeList(list: ListView, locale: Locale = 'nl'): string {
+  return [bookCount(list.entries.length, locale), list.locationName].filter(Boolean).join(' · ')
 }
 
 /**
@@ -210,20 +228,21 @@ export async function getList(
   ])
   if (!row) return null
   const list = mapList(row, uid)
-  const [people, team] = await Promise.all([contributors(db, row.id, uid), teamOf(db, row.id)])
+  const locale = await nameLocale()
+  const [people, team] = await Promise.all([contributors(db, row.id, uid, locale), teamOf(db, row.id, locale)])
   const entries = mapEntries(row.list_books ?? [], people, uid)
   const canManage = list.isOwner || (!!uid && team.some((m) => m.userId === uid))
   return { ...list, entries, sources: sourcesOf(entries), team, canManage }
 }
 
 /** The owner and members of a list, by name */
-export async function teamOf(db: Db, listId: string): Promise<TeamMember[]> {
-  const { data, error } = await db.rpc('list_team', { p_list_id: listId })
+export async function teamOf(db: Db, listId: string, locale?: Locale): Promise<TeamMember[]> {
+  const [{ data, error }, lang] = await Promise.all([db.rpc('list_team', { p_list_id: listId }), locale ?? nameLocale()])
   if (error) console.error('list_team failed', error)
   const rows = (data ?? []) as { user_id: string; handle: string | null; display_name: string | null; is_owner: boolean }[]
   return rows.map((r) => ({
     userId: r.user_id,
-    name: r.display_name || r.handle || 'Iemand',
+    name: r.display_name || r.handle || m[lang].someone,
     handle: r.handle,
     isOwner: r.is_owner,
   }))
@@ -233,14 +252,14 @@ export async function teamOf(db: Db, listId: string): Promise<TeamMember[]> {
  * Names of who put the books on a list, by user id. The database gives them
  * for a public list or to its owner; anyone else gets none.
  */
-async function contributors(db: Db, listId: string, userId: string | null): Promise<Map<string, Person>> {
+async function contributors(db: Db, listId: string, userId: string | null, locale: Locale): Promise<Map<string, Person>> {
   const { data, error } = await db.rpc('list_contributors', { p_list_id: listId })
   if (error) console.error('list_contributors failed', error)
   const rows = (data ?? []) as { id: string; handle: string | null; display_name: string | null }[]
   return new Map(
     rows.map((u) => [
       u.id,
-      { name: u.id === userId ? 'jou' : u.display_name || u.handle || 'iemand', handle: u.handle },
+      { name: u.id === userId ? m[locale].you : u.display_name || u.handle || m[locale].someoneLower, handle: u.handle },
     ]),
   )
 }
@@ -319,11 +338,14 @@ export async function getPublicLists(db: Db, userId: string | null, limit = 60):
   const lists = (rows ?? []).map((r) => toSummary(r, userId)).filter((l) => l.bookCount > 0)
   if (!lists.length) return []
 
-  const { data: owners } = await db.rpc('public_list_owners', { p_list_ids: lists.map((l) => l.id) })
+  const [{ data: owners }, locale] = await Promise.all([
+    db.rpc('public_list_owners', { p_list_ids: lists.map((l) => l.id) }),
+    nameLocale(),
+  ])
   const byList = new Map(
     ((owners ?? []) as { list_id: string; handle: string | null; display_name: string | null }[]).map((o) => [
       o.list_id,
-      { name: o.display_name || o.handle || 'Iemand', handle: o.handle },
+      { name: o.display_name || o.handle || m[locale].someone, handle: o.handle },
     ]),
   )
   return lists.map((l) => ({ ...l, owner: byList.get(l.id) }))

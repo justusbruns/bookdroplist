@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { messages } from '@/lib/i18n'
+import { getT } from '@/lib/locale'
 import { addEntries, authed, body, cleanDescription, createList, handle, HttpError, parseBooks, upsertWorks } from '@/lib/api'
+
+const m = messages({ defaultName: 'Mijn boeken' }, { defaultName: 'My books' })
 
 // Create a list from the reviewed checklist
 export const POST = handle(async (request: NextRequest) => {
@@ -14,7 +18,7 @@ export const POST = handle(async (request: NextRequest) => {
 
   const list = await createList(client, {
     userId: session.userId,
-    name: name || 'Mijn boeken',
+    name: name || (await getT(m)).defaultName,
     description: cleanDescription(data.description),
   })
   await addEntries(client, list.id, saved, session.userId)

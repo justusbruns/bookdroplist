@@ -7,6 +7,29 @@ import { Library, LogIn, Plus, User } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { ADD_WAYS, type AddWay } from './flow/addOptions'
 import { setPendingPhotos } from '@/lib/pendingPhotos'
+import { messages } from '@/lib/i18n'
+import { useLocale } from './i18n/LocaleProvider'
+
+const m = messages(
+  {
+    add: 'Boeken toevoegen',
+    addToList: 'Boeken toevoegen aan deze lijst',
+    close: 'Sluiten',
+    menu: 'Menu',
+    library: 'Bibliotheek',
+    profile: 'Profiel',
+    login: 'Inloggen',
+  },
+  {
+    add: 'Add books',
+    addToList: 'Add books to this list',
+    close: 'Close',
+    menu: 'Menu',
+    library: 'Library',
+    profile: 'Profile',
+    login: 'Log in',
+  },
+)
 
 /**
  * Mobile menu: a floating pill within thumb reach, as in Chef Amai: library
@@ -15,6 +38,8 @@ import { setPendingPhotos } from '@/lib/pendingPhotos'
  */
 export default function MobileTabBar({ email }: { email: string | null }) {
   const signedIn = !!email
+  const locale = useLocale()
+  const t = m[locale]
   const router = useRouter()
   const pathname = usePathname()
   const onList = pathname.match(/^\/l\/([^/]+)/)?.[1] ?? null
@@ -64,10 +89,10 @@ export default function MobileTabBar({ email }: { email: string | null }) {
   return (
     <>
       {open && (
-        <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal aria-label="Boeken toevoegen">
+        <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal aria-label={t.add}>
           <button
             type="button"
-            aria-label="Sluiten"
+            aria-label={t.close}
             onClick={() => setOpen(false)}
             className="add-menu-backdrop absolute inset-0 bg-background/75 backdrop-blur-sm"
           />
@@ -85,7 +110,7 @@ export default function MobileTabBar({ email }: { email: string | null }) {
                   <span className="grid size-9 place-items-center rounded-full bg-primary/10 text-primary">
                     <Icon className="size-5" />
                   </span>
-                  {label}
+                  {label[locale]}
                 </button>
               </li>
             ))}
@@ -94,22 +119,22 @@ export default function MobileTabBar({ email }: { email: string | null }) {
       )}
 
       <nav
-        aria-label="Menu"
+        aria-label={t.menu}
         className="fixed left-1/2 z-50 flex -translate-x-1/2 items-center gap-6 rounded-full border border-border bg-card/90 px-6 py-1 shadow-lg backdrop-blur-md md:hidden"
         style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
       >
         <Link
           href={signedIn ? '/' : '/ontdek'}
           className={item(pathname === '/' || pathname.startsWith('/ontdek'))}
-          aria-label="Bibliotheek"
-          title="Bibliotheek"
+          aria-label={t.library}
+          title={t.library}
         >
           <Library className="h-6 w-6" strokeWidth={1.6} />
         </Link>
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
-          aria-label={open ? 'Sluiten' : onList ? 'Boeken toevoegen aan deze lijst' : 'Boeken toevoegen'}
+          aria-label={open ? t.close : onList ? t.addToList : t.add}
           aria-expanded={open}
           aria-haspopup="dialog"
           className="grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-md transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -117,11 +142,11 @@ export default function MobileTabBar({ email }: { email: string | null }) {
           <Plus className={cn('h-6 w-6 transition-transform duration-200', open && 'rotate-45')} strokeWidth={2.2} />
         </button>
         {signedIn ? (
-          <Link href="/profiel" className={item(pathname.startsWith('/profiel'))} aria-label="Profiel" title="Profiel">
+          <Link href="/profiel" className={item(pathname.startsWith('/profiel'))} aria-label={t.profile} title={t.profile}>
             <User className="h-6 w-6" strokeWidth={1.6} />
           </Link>
         ) : (
-          <Link href="/inloggen" className={item(pathname.startsWith('/inloggen'))} aria-label="Inloggen" title="Inloggen">
+          <Link href="/inloggen" className={item(pathname.startsWith('/inloggen'))} aria-label={t.login} title={t.login}>
             <LogIn className="h-6 w-6" strokeWidth={1.6} />
           </Link>
         )}

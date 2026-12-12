@@ -2,6 +2,10 @@
 
 import { useEffect } from 'react'
 import { X } from 'lucide-react'
+import { messages } from '@/lib/i18n'
+import { useT } from '../i18n/LocaleProvider'
+
+const m = messages({ close: 'Sluiten' }, { close: 'Close' })
 
 /** A panel over the page: from the bottom on phones, centred on larger screens. Escape closes it. */
 export default function Sheet({
@@ -13,6 +17,7 @@ export default function Sheet({
   onClose: () => void
   children: React.ReactNode
 }) {
+  const t = useT(m)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     document.addEventListener('keydown', onKey)
@@ -34,7 +39,7 @@ export default function Sheet({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Sluiten"
+          aria-label={t.close}
           className="absolute right-3 top-3 rounded p-1 text-muted-foreground hover:bg-muted"
         >
           <X className="size-5" />
