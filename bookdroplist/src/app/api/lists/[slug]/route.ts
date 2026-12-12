@@ -4,7 +4,7 @@ import { placeName, roundPrivate } from '@/lib/geo'
 
 type Ctx = { params: Promise<{ slug: string }> }
 
-// Title, description, public or not, location
+// Title, description, public or not, who may add books, location
 export const PATCH = handle(async (request: NextRequest, { params }: Ctx) => {
   const { slug } = await params
   const { client, listId } = await ownList(slug)
@@ -21,6 +21,8 @@ export const PATCH = handle(async (request: NextRequest, { params }: Ctx) => {
   }
 
   if (typeof body.isPublic === 'boolean') update.is_public = body.isPublic
+  // Open: anyone signed in may add books ("tips welkom")
+  if (typeof body.openToAll === 'boolean') update.edit_mode = body.openToAll ? 'anyone_with_link' : 'owner'
 
   if (body.location === null) {
     Object.assign(update, { public_latitude: null, public_longitude: null, location_name: null, city: null })

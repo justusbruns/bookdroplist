@@ -5,6 +5,7 @@ import { db } from '@/lib/api'
 import { getSession } from '@/lib/session'
 import { getList, toEditorEntry } from '@/lib/lists'
 import ListEditor from '@/components/list/ListEditor'
+import TeamSection from '@/components/list/editor/TeamSection'
 
 export const metadata = { title: 'Lijst bewerken' }
 
@@ -12,9 +13,11 @@ export default async function EditPage({ params }: { params: Promise<{ slug: str
   const { slug } = await params
   const session = await getSession()
   if (!session) redirect(`/inloggen?next=${encodeURIComponent(`/l/${slug}/bewerk`)}`)
-  const list = await getList(await db(), slug, session.userId)
+  const client = await db()
+  const list = await getList(client, slug, session.userId)
   if (!list) notFound()
   if (!list.isOwner) redirect(`/l/${slug}`)
+  const { data: invite } = await client.from('list_invites').select('token').eq('list_id', list.id).maybeSingle<{ token: string }>()
 
   return (
     <main className="page-main">
@@ -36,7 +39,14 @@ export default async function EditPage({ params }: { params: Promise<{ slug: str
               hasLocation: list.latitude !== null,
             }}
             entries={list.entries.map(toEditorEntry)}
-          />
+          >
+            <TeamSection
+              slug={list.slug}
+              open={list.open}
+              inviteToken={invite?.token ?? null}
+              members={list.team.filter((m) => !m.isOwner)}
+            />
+          </ListEditor>
         </div>
       </div>
     </main>

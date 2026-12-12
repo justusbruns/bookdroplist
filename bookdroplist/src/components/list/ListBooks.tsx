@@ -14,13 +14,20 @@ export interface BookItem {
   addedAt: string
   addedBy: { name: string; handle: string | null } | null
   source: { url: string; title: string | null } | null
+  mine: boolean
 }
 
 /**
- * The covers grid of a list, with a sheet per book. The owner gets an empty
- * book with a plus at the end to add one quickly.
+ * The covers grid of a list, with a sheet per book. Whoever may add books
+ * gets an empty book with a plus at the end to add one quickly.
  */
-export default function ListBooks({ slug, entries, isOwner }: { slug: string; entries: BookItem[]; isOwner: boolean }) {
+export default function ListBooks({ slug, entries, canAdd, canManage }: {
+  slug: string
+  entries: BookItem[]
+  canAdd: boolean
+  /** Owner or member: may take off any book */
+  canManage: boolean
+}) {
   const [open, setOpen] = useState<BookItem | null>(null)
 
   return (
@@ -35,13 +42,13 @@ export default function ListBooks({ slug, entries, isOwner }: { slug: string; en
             </button>
           </li>
         ))}
-        {isOwner && (
+        {canAdd && (
           <li>
             <QuickAdd slug={slug} />
           </li>
         )}
       </ul>
-      {open && <BookSheet entry={open} isOwner={isOwner} onClose={() => setOpen(null)} />}
+      {open && <BookSheet entry={open} canRemove={canManage || open.mine} onClose={() => setOpen(null)} />}
     </>
   )
 }
