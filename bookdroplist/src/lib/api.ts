@@ -5,6 +5,7 @@ import { createSupabaseServerClient } from './supabase'
 import { getSession, type SessionData } from './session'
 import { enrichWorks } from './enrich'
 import { newSlug } from './lists'
+import { checkHandle, suggestHandle } from './handle'
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -177,4 +178,33 @@ export async function addEntries(
 /** Mark a list as just changed, for "Bijgewerkt ..." and the order of Mijn lijsten */
 export async function touchList(client: SupabaseClient, listId: string): Promise<void> {
   await client.from('lists').update({ updated_at: new Date().toISOString() }).eq('id', listId)
+}
+
+/**
+ * My handle for the public page (/<handle>). Someone who has none gets one
+ * made from their name or email, with -2, -3 … when it is taken, so the page
+ * exists without a separate step.
+ */
+export async function ensureHandle(client: SupabaseClient, userId: string, email: string): Promise<string | null> {
+  const { data: me } = await client
+    .from('users')
+    .select('handle, display_name')
+    .eq('id', userId)
+    .maybeSingle<{ handle: string | null; display_name: string | null }>()
+  if (!me) return null
+  if (me.handle) return me.handle
+
+  let base = suggestHandle(me.display_name || email).slice(0, 26)
+  if (base.length < 2 || checkHandle(base)) base = `lezer-${base}`.replace(/-+$/, '').slice(0, 26)
+  for (let i = 1; i <= 6; i++) {
+    const candidate = i === 1 ? base : `${base}-${i}`
+    if (checkHandle(candidate)) continue
+    const { error } = await client.from('users').update({ handle: candidate }).eq('id', userId).is('handle', null)
+    if (!error) return candidate
+    if (error.code !== '23505') {
+      console.error('Claiming a handle failed', error)
+      return null
+    }
+  }
+  return null
 }
