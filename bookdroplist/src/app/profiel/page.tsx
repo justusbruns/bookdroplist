@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ChevronRight, Library, LogOut } from 'lucide-react'
 import { getSession } from '@/lib/session'
-import { db } from '@/lib/api'
+import { db, ensureHandle } from '@/lib/api'
 import { getMyLists } from '@/lib/lists'
 import { bookCount } from '@/lib/text'
 import Avatar from '@/components/profile/Avatar'
@@ -18,13 +18,15 @@ export default async function ProfilePage() {
   if (!session) redirect('/inloggen?next=/profiel')
 
   const client = await db()
-  const [{ data: me }, lists] = await Promise.all([
+  const [{ data: me }, lists, handle] = await Promise.all([
     client
       .from('users')
       .select('display_name, handle')
       .eq('id', session.userId)
       .maybeSingle<{ display_name: string | null; handle: string | null }>(),
     getMyLists(client, session.userId),
+    // Makes sure there is a handle, so the public page below already exists
+    ensureHandle(client, session.userId, session.email),
   ])
   const name = me?.display_name ?? null
   const books = lists.reduce((n, l) => n + l.bookCount, 0)
@@ -45,7 +47,7 @@ export default async function ProfilePage() {
 
       <section className="card mt-4 p-5">
         <PublicPage
-          initialHandle={me?.handle ?? null}
+          initialHandle={handle ?? me?.handle ?? null}
           suggestion={suggestHandle(name ?? session.email)}
           lists={lists.map((l) => ({ slug: l.slug, title: l.title, isPublic: l.isPublic }))}
         />

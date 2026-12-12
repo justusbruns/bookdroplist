@@ -1,5 +1,6 @@
-import { Camera } from 'lucide-react'
-import { db } from '@/lib/api'
+import Link from 'next/link'
+import { Camera, Globe } from 'lucide-react'
+import { db, ensureHandle } from '@/lib/api'
 import { getMyLists } from '@/lib/lists'
 import type { SessionData } from '@/lib/session'
 import ListCard from './ListCard'
@@ -8,14 +9,21 @@ import { LinkButton } from '../ui/Button'
 /** The signed-in home page: my lists */
 export default async function MyLists({ session }: { session: SessionData }) {
   const client = await db()
-  const lists = await getMyLists(client, session.userId)
+  const [lists, handle] = await Promise.all([
+    getMyLists(client, session.userId),
+    ensureHandle(client, session.userId, session.email),
+  ])
 
   return (
     <main className="page-main">
       <div className="mb-8 flex items-end justify-between gap-4">
         <div>
           <h1 className="page-title">Mijn lijsten</h1>
-          <p className="page-subtitle">{session.email}</p>
+          {handle && (
+            <Link href={`/${handle}`} className="page-subtitle inline-flex items-center gap-1.5 hover:text-foreground">
+              <Globe className="size-4" /> Je openbare pagina: /{handle}
+            </Link>
+          )}
         </div>
         <LinkButton href="/nieuw" className="hidden sm:inline-flex"><Camera /> Nieuwe lijst</LinkButton>
       </div>
