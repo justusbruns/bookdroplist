@@ -34,19 +34,31 @@ export const POST = handle(async (request: NextRequest) => {
       const limit = limiter(8)
       const matches: Promise<void>[] = []
       let n = 0
-      // Each book is shown as soon as it is read, and matched right away
-      const onRead = (r: Read) => {
-        const key = `${batch}-${n++}`
-        send({ type: 'read', books: [unmatched(r, key)] })
+      const keyOf = new Map<Read, string>()
+      // The read each checklist row shows now; a match for an older read is dropped
+      const latest = new Map<string, Read>()
+      const match = (r: Read, key: string) =>
         matches.push(
           limit(async () => {
+            let book
             try {
-              send({ type: 'match', book: await matchRead(r, key) })
+              book = await matchRead(r, key)
             } catch {
-              send({ type: 'match', book: { ...unmatched(r, key), confidence: Math.min(r.confidence, 0.5) } })
+              book = { ...unmatched(r, key), confidence: Math.min(r.confidence, 0.5) }
             }
+            if (latest.get(key) === r) send({ type: 'match', book })
           }),
         )
+      // Each book is shown as soon as it is read, and matched right away. A
+      // fuller read of a book already shown takes over its row.
+      const onRead = (r: Read, replaces?: Read) => {
+        const old = replaces && keyOf.get(replaces)
+        const key = old ?? `${batch}-${n++}`
+        keyOf.set(r, key)
+        latest.set(key, r)
+        if (old) send({ type: 'reread', book: unmatched(r, key) })
+        else send({ type: 'read', books: [unmatched(r, key)] })
+        match(r, key)
       }
       try {
         await readPhotos(files, onRead)

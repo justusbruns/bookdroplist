@@ -120,6 +120,7 @@ export async function streamArray<T>({
   onItem,
   thinking = 'low',
   media = false,
+  model: only,
 }: {
   parts: Part[]
   schema: unknown
@@ -127,12 +128,14 @@ export async function streamArray<T>({
   thinking?: 'minimal' | 'low' | 'medium' | 'high'
   /** The parts hold images: read them at high resolution */
   media?: boolean
+  /** This model and no other (no fallback); default the preferred model */
+  model?: string
 }): Promise<T[]> {
   const all: T[] = []
   let started = false
   const run = async (step: number) => {
     const stream = await gemini().models.generateContentStream({
-      model,
+      model: only ?? model,
       contents: [{ role: 'user', parts }],
       config: config(schema, step, { thinking, media }),
     })
@@ -152,13 +155,13 @@ export async function streamArray<T>({
       await run(step)
       // Remembered only once simpler settings worked: a bad photo alone changes nothing
       if (step > level) {
-        console.warn(`Gemini ${model}: using settings level ${step} from now on`)
+        console.warn(`Gemini ${only ?? model}: using settings level ${step} from now on`)
         level = step
       }
       break
     } catch (error) {
       // Nothing handed over yet and the model is unknown: the fallback model
-      if (!started && model !== FALLBACK && /\b404\b|NOT_FOUND/.test(String((error as Error)?.message ?? error))) {
+      if (!started && !only && model !== FALLBACK && /\b404\b|NOT_FOUND/.test(String((error as Error)?.message ?? error))) {
         console.warn(`Gemini ${model} not found, using ${FALLBACK}`)
         model = FALLBACK
         step--
@@ -166,7 +169,7 @@ export async function streamArray<T>({
       }
       // Nothing handed over yet and the request was refused: simpler settings
       if (started || step >= LAST || !refused(error)) throw error
-      console.warn(`Gemini ${model} refused settings level ${step}:`, String(error).slice(0, 300))
+      console.warn(`Gemini ${only ?? model} refused settings level ${step}:`, String(error).slice(0, 300))
     }
   }
   return all

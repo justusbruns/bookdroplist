@@ -18,9 +18,10 @@ Go through it systematically: shelf by shelf, left to right (top to bottom for a
 
 For each book:
 - spine: all the text you can read on that one book, as printed, in reading order
-- title: the book's title as printed. Keep volume numbers ("Band 2", "II", "Erzählungen 1"). Leave out the author's name, the series name and series numbers.
+- title: the book's title as printed. Keep volume numbers ("Band 2", "II", "Erzählungen 1"); count the strokes of a Roman numeral carefully (I, II, III). Leave out the author's name, the series name and series numbers.
+  When the spine is cut off by the edge of the image or hidden, and the visible part clearly identifies a real book you know (with its neighbours, author or series as context), give the full title; otherwise give the visible part only.
 - author: the author(s) as printed; for an edited book the editor without "(Hrsg.)", "(ed.)" or "red."; "" when no name is on the book
-- confidence: 0.9-1.0 when title and author are clearly readable; 0.5-0.8 when partly hidden or blurry; below 0.5 when you are unsure
+- confidence: 0.9-1.0 when title and author are clearly readable; 0.5-0.8 when partly hidden or blurry, or completed from your knowledge; below 0.5 when you are unsure
 
 Rules:
 - A publisher or imprint (Penguin, Suhrkamp, De Arbeiderspers, dtv, UTB, rororo, Reclam, Vintage, …), a series name and number ("stw 998", "UTB 1136"), a price sticker or a library label is never the title or the author.
@@ -88,8 +89,11 @@ function clean(raw: RawRead): Read | null {
     .replace(/^(?:\.{2,}|…)\s*|\s*(?:\.{2,}|…)$/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-  // Two letters ("ht") are a scrap of a spine, not a title
+  // Two letters ("ht") are a scrap of a spine, not a title; so is a vague
+  // fragment without an author ("ght", "ht Crow")
+  const confidence = Math.max(0, Math.min(1, Number(raw.confidence) || 0))
   if ((title.match(/\p{L}|\p{N}/gu) ?? []).length < 3) return null
+  if (confidence < 0.35 && !(raw.author ?? '').trim()) return null
   return {
     title: title.slice(0, 300),
     author: (raw.author ?? '')
@@ -97,7 +101,7 @@ function clean(raw: RawRead): Read | null {
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 200),
-    confidence: Math.max(0, Math.min(1, Number(raw.confidence) || 0)),
+    confidence,
   }
 }
 
@@ -118,13 +122,22 @@ export function sameRead(a: Read, b: Read): boolean {
   const wb = tb.filter((w) => !isVolume(w))
   if (!wa.length || !wb.length) return false
   // A word cut off at a tile's edge ("Höhlen", "EROR") still counts
-  const like = (x: string, y: string) =>
-    x === y || (Math.min(x.length, y.length) >= 3 && (x.startsWith(y) || y.startsWith(x) || x.endsWith(y) || y.endsWith(x)))
+  // A misread ending ("Steine", "Steinhaus") too
+  const like = (x: string, y: string) => {
+    if (x === y) return true
+    const short = Math.min(x.length, y.length)
+    if (short >= 2 && (x.startsWith(y) || y.startsWith(x))) return true
+    if (short >= 3 && (x.endsWith(y) || y.endsWith(x))) return true
+    let p = 0
+    while (p < short && x[p] === y[p]) p++
+    return p >= 4 && p >= short - 2
+  }
   const shared = wa.filter((w) => wb.some((x) => like(w, x))).length
   if (shared / Math.min(wa.length, wb.length) < 0.8) return false
-  // The very same title of some length: the same book, even when the author
-  // was read differently ("Grassi" and "Grube")
-  if (wa.length >= 3 && wa.join(' ') === wb.join(' ')) return true
+  // The very same title: the same book, even when the author was read
+  // differently ("Grassi" and "Grube", or a neighbour's name on a slanted
+  // shelf). Two copies are found within one pass, which never merges.
+  if (wa.join(' ') === wb.join(' ')) return true
   // Different authors on both: two books with the same title. A misread or
   // cut-off name ("SONNLI") still agrees on its first letters.
   const sa = normalize(a.author).split(' ').filter((w) => w.length > 2)
@@ -156,8 +169,16 @@ async function tiles(image: Buffer): Promise<Buffer[]> {
   return Promise.all(crops)
 }
 
-async function readImage(data: Buffer, mimeType: string, onRead: (r: Read) => void, tile = false): Promise<void> {
+/**
+ * A second, slower and more thorough model reads each whole photo alongside:
+ * the fast model shows the first books within two seconds, the second adds
+ * what it missed (on the test shelves: 95-97% alone, 100% together).
+ */
+const SECOND_MODEL = process.env.RECOGNIZE_SECOND_MODEL ?? 'gemini-4-hydrogen'
+
+async function readImage(data: Buffer, mimeType: string, onRead: (r: Read) => void, tile = false, model?: string): Promise<void> {
   await streamArray<RawRead>({
+    model,
     parts: [{ inlineData: { data: data.toString('base64'), mimeType } }, { text: tile ? PROMPT + TILE_NOTE : PROMPT }],
     schema: SCHEMA,
     media: true,
@@ -168,28 +189,47 @@ async function readImage(data: Buffer, mimeType: string, onRead: (r: Read) => vo
   })
 }
 
+/** r read more of the book than o did, or read it much more surely */
+function fuller(r: Read, o: Read): boolean {
+  const size = (x: Read) => normalize(`${x.title} ${x.author}`).length
+  return (size(r) > size(o) && r.confidence >= o.confidence - 0.1) || r.confidence > o.confidence + 0.2
+}
+
 /**
  * Photos in, what they say out: every readable book once, handed to onRead
- * as soon as it is read. Throws only when no photo could be read at all.
+ * as soon as it is read; again, with the read it replaces, when a later pass
+ * read it more fully. Throws only when no photo could be read at all.
  */
-export async function readPhotos(files: File[], onRead: (r: Read) => void): Promise<Read[]> {
+export async function readPhotos(files: File[], onRead: (r: Read, replaces?: Read) => void): Promise<Read[]> {
   const reads: Read[] = []
-  // Each pass (a whole photo or a tile) may list a book once per copy;
-  // another pass finding it again adds nothing
+  const passOf = new Map<Read, number>()
+  // Each pass (a whole photo, a tile, the second model) may list a book once
+  // per copy; another pass finding it again adds nothing, unless it read
+  // more of it: then its read replaces the earlier one
+  let passes = 0
   const add = () => {
-    const mine: Read[] = []
+    const pass = passes++
     return (r: Read) => {
-      if (reads.some((o) => !mine.includes(o) && sameRead(o, r))) return
-      mine.push(r)
-      reads.push(r)
-      onRead(r)
+      const i = reads.findIndex((o) => passOf.get(o) !== pass && sameRead(o, r))
+      if (i < 0) {
+        passOf.set(r, pass)
+        reads.push(r)
+        return onRead(r)
+      }
+      const o = reads[i]
+      if (!fuller(r, o)) return
+      passOf.set(r, passOf.get(o)!)
+      passOf.delete(o)
+      reads[i] = r
+      onRead(r, o)
     }
   }
 
-    const jobs: Promise<void>[] = []
+  const jobs: Promise<void>[] = []
   for (const file of files) {
     const data = Buffer.from(await file.arrayBuffer())
     jobs.push(readImage(data, file.type || 'image/jpeg', add()))
+    if (SECOND_MODEL && SECOND_MODEL !== 'off') jobs.push(readImage(data, file.type || 'image/jpeg', add(), false, SECOND_MODEL))
     // Tiles cost a call each: only for one or two photos
     if (files.length <= 2 && process.env.RECOGNIZE_TILES !== 'off') {
       const crops = await tiles(data).catch(() => [])

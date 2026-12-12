@@ -147,6 +147,11 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
             setStep('review')
           } else if (event.type === 'match') {
             setItems((prev) => applyMatch(prev, event.book))
+          } else if (event.type === 'reread') {
+            // Still to be matched: shown as read, the match follows
+            setItems((prev) =>
+              prev.map((p) => (p.key === event.book.key ? { ...p, ...event.book, pending: true, checked: p.touched ? p.checked : event.book.confidence >= CONFIDENT } : p)),
+            )
           }
         })
         setStep('review')
