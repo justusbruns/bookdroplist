@@ -11,12 +11,38 @@ import PublicPage from '@/components/profile/PublicPage'
 import { suggestHandle } from '@/lib/handle'
 import ThemeToggle from '@/components/ThemeToggle'
 import LanguageSelect from '@/components/i18n/LanguageSelect'
+import type { Metadata } from 'next'
+import { messages } from '@/lib/i18n'
+import { getLocale } from '@/lib/locale'
 
-export const metadata = { title: 'Profiel' }
+const m = messages(
+  {
+    title: 'Profiel',
+    myLists: 'Mijn lijsten',
+    listCount: (n: number) => (n === 1 ? '1 lijst' : `${n} lijsten`),
+    language: 'Taal',
+    appearance: 'Weergave',
+    logout: 'Uitloggen',
+  },
+  {
+    title: 'Profile',
+    myLists: 'My lists',
+    listCount: (n: number) => (n === 1 ? '1 list' : `${n} lists`),
+    language: 'Language',
+    appearance: 'Appearance',
+    logout: 'Log out',
+  },
+)
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: m[await getLocale()].title }
+}
 
 export default async function ProfilePage() {
   const session = await getSession()
   if (!session) redirect('/inloggen?next=/profiel')
+  const locale = await getLocale()
+  const t = m[locale]
 
   const client = await db()
   const [{ data: me }, lists, handle] = await Promise.all([
@@ -37,7 +63,7 @@ export default async function ProfilePage() {
       <div className="flex items-center gap-4">
         <Avatar name={name} email={session.email} className="size-16 text-2xl" />
         <div className="min-w-0">
-          <h1 className="page-title truncate">{name ?? 'Profiel'}</h1>
+          <h1 className="page-title truncate">{name ?? t.title}</h1>
           <p className="truncate text-sm text-muted-foreground">{session.email}</p>
         </div>
       </div>
@@ -57,9 +83,9 @@ export default async function ProfilePage() {
       <Link href="/" className="card mt-4 flex items-center gap-3 p-5 transition-colors hover:bg-muted/50">
         <Library className="size-5 text-primary" />
         <span className="flex-1">
-          <span className="block font-medium">Mijn lijsten</span>
+          <span className="block font-medium">{t.myLists}</span>
           <span className="text-sm text-muted-foreground">
-            {lists.length === 1 ? '1 lijst' : `${lists.length} lijsten`} · {bookCount(books)}
+            {t.listCount(lists.length)} · {bookCount(books, locale)}
           </span>
         </span>
         <ChevronRight className="size-5 text-muted-foreground" />
@@ -67,19 +93,19 @@ export default async function ProfilePage() {
 
       <section className="card mt-4 flex items-center justify-between gap-3 p-5">
         <label htmlFor="profile-language" className="font-medium">
-          Taal
+          {t.language}
         </label>
         <LanguageSelect id="profile-language" className="-mr-3" />
       </section>
 
       <section className="card mt-4 flex items-center justify-between gap-3 p-5">
-        <span className="font-medium">Weergave</span>
+        <span className="font-medium">{t.appearance}</span>
         <ThemeToggle className="-mr-3" />
       </section>
 
       <form action="/api/auth/logout" method="post" className="mt-8">
         <button className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-md border border-input text-sm font-medium text-destructive hover:bg-destructive/5">
-          <LogOut className="size-4" /> Uitloggen
+          <LogOut className="size-4" /> {t.logout}
         </button>
       </form>
     </main>

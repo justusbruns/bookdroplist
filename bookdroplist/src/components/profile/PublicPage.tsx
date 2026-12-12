@@ -6,6 +6,35 @@ import { useRouter } from 'next/navigation'
 import { Check, ExternalLink, Loader2, Share2 } from 'lucide-react'
 import { Button } from '../ui/Button'
 import { api, errorText } from '@/lib/client'
+import { messages } from '@/lib/i18n'
+import { useT } from '../i18n/LocaleProvider'
+
+const m = messages(
+  {
+    saveFailed: 'Opslaan lukte niet',
+    title: 'Openbare pagina',
+    intro: 'Eén link naar de lijsten die je wilt laten zien.',
+    address: 'Adres',
+    change: 'Wijzig',
+    create: 'Maak aan',
+    view: 'Bekijk je pagina',
+    copied: 'Gekopieerd',
+    share: 'Delen',
+    onPage: 'Op je pagina',
+  },
+  {
+    saveFailed: 'Couldn’t save',
+    title: 'Public page',
+    intro: 'One link to the lists you want to show.',
+    address: 'Address',
+    change: 'Change',
+    create: 'Create',
+    view: 'View your page',
+    copied: 'Copied',
+    share: 'Share',
+    onPage: 'On your page',
+  },
+)
 
 interface ListToggle {
   slug: string
@@ -26,6 +55,7 @@ export default function PublicPage({
   suggestion: string
   lists: ListToggle[]
 }) {
+  const t = useT(m)
   const router = useRouter()
   const [handle, setHandle] = useState(initialHandle ?? suggestion)
   const [saved, setSaved] = useState(initialHandle)
@@ -46,7 +76,7 @@ export default function PublicPage({
       setSaved(res.handle)
       router.refresh()
     } catch (err) {
-      setError(errorText(err, 'Opslaan lukte niet'))
+      setError(errorText(err, t.saveFailed))
     } finally {
       setBusy(false)
     }
@@ -62,7 +92,7 @@ export default function PublicPage({
     try {
       await api(`/api/lists/${slug}`, { method: 'PATCH', body: { isPublic: on } })
     } catch (err) {
-      setError(errorText(err, 'Opslaan lukte niet'))
+      setError(errorText(err, t.saveFailed))
       setPublicLists((prev) => {
         const next = new Set(prev)
         if (on) next.delete(slug)
@@ -85,12 +115,12 @@ export default function PublicPage({
 
   return (
     <div>
-      <h2 className="font-medium">Openbare pagina</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Eén link naar de lijsten die je wilt laten zien.</p>
+      <h2 className="font-medium">{t.title}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{t.intro}</p>
 
       <form onSubmit={save} className="mt-4">
         <label htmlFor="handle" className="mb-1 block text-sm font-medium">
-          Adres
+          {t.address}
         </label>
         <div className="flex gap-2">
           <div className="flex min-w-0 flex-1 items-center rounded-md border border-input bg-background focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/30">
@@ -107,7 +137,7 @@ export default function PublicPage({
             />
           </div>
           <Button type="submit" size="lg" disabled={busy || clean === (saved ?? '') || clean.length < 2} className="shrink-0 px-4">
-            {busy && <Loader2 className="animate-spin" />} {saved ? 'Wijzig' : 'Maak aan'}
+            {busy && <Loader2 className="animate-spin" />} {saved ? t.change : t.create}
           </Button>
         </div>
         {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
@@ -116,17 +146,17 @@ export default function PublicPage({
       {url && (
         <div className="mt-3 flex flex-wrap gap-2">
           <Link href={`/${saved}`} className="inline-flex h-10 items-center gap-1.5 text-sm font-medium text-primary hover:underline">
-            <ExternalLink className="size-4" /> Bekijk je pagina
+            <ExternalLink className="size-4" /> {t.view}
           </Link>
           <button type="button" onClick={share} className="inline-flex h-10 items-center gap-1.5 px-2 text-sm font-medium text-primary hover:underline">
-            {copied ? <Check className="size-4" /> : <Share2 className="size-4" />} {copied ? 'Gekopieerd' : 'Delen'}
+            {copied ? <Check className="size-4" /> : <Share2 className="size-4" />} {copied ? t.copied : t.share}
           </button>
         </div>
       )}
 
       {saved && lists.length > 0 && (
         <fieldset className="mt-4">
-          <legend className="mb-2 text-sm font-medium">Op je pagina</legend>
+          <legend className="mb-2 text-sm font-medium">{t.onPage}</legend>
           <ul className="divide-y rounded-lg border">
             {lists.map((l) => (
               <li key={l.slug}>
