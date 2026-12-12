@@ -1,9 +1,10 @@
 import 'server-only'
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createSupabaseServerClient } from './supabase'
 import { getSession, type SessionData } from './session'
 import { isStatus, type Status } from './status'
+import { enrichWorks } from './enrich'
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -80,7 +81,10 @@ export async function upsertWorks(client: SupabaseClient, books: IncomingBook[])
       return data as string
     }),
   )
-  return ids.filter((id): id is string => !!id)
+  const found = ids.filter((id): id is string => !!id)
+  // Link to Wikidata in the background, after the response is sent
+  after(() => enrichWorks(client, found))
+  return found
 }
 
 export function parseStatus(value: unknown): Status | undefined {
