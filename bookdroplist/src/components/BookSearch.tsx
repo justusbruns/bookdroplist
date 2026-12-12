@@ -10,6 +10,7 @@ export interface WorkCandidate {
   author: string
   coverUrl: string | null
   year: number | null
+  isbn?: string | null
 }
 
 /** Search Open Library by title, author or ISBN and pick a book */

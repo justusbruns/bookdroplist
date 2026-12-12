@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# barcode scanner wasm, copied from zxing-wasm at build time
+/public/zxing/

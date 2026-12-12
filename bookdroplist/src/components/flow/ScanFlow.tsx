@@ -1,8 +1,9 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Camera, ImagePlus, Loader2, Check, X, PenLine, ArrowLeft } from 'lucide-react'
+import { Camera, ImagePlus, Loader2, Check, X, PenLine, ArrowLeft, ScanBarcode } from 'lucide-react'
+import BarcodeScanner, { type ScanResult } from './BarcodeScanner'
 import { Button } from '../ui/Button'
 import BookCover from '../BookCover'
 import BookSearch, { type WorkCandidate } from '../BookSearch'
@@ -31,6 +32,37 @@ export default function ScanFlow() {
   const [title, setTitle] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
+  const [barcode, setBarcode] = useState(false)
+  const [unknownIsbns, setUnknownIsbns] = useState<string[]>([])
+
+  // A scanned ISBN: look it up and put it ticked on the checklist
+  const onCode = useCallback(async (isbn: string): Promise<ScanResult> => {
+    try {
+      const res = await fetch(`/api/isbn/${isbn}`)
+      const data = await res.json()
+      const w: WorkCandidate | null = data.work
+      if (!w) {
+        setUnknownIsbns((u) => (u.includes(isbn) ? u : [...u, isbn]))
+        return { isbn, title: null }
+      }
+      const key = w.workId ?? `isbn:${isbn}`
+      setItems((prev) => (prev.some((p) => p.key === key) ? prev : [...prev, { ...w, isbn, key, confidence: 1, checked: true }]))
+      return { isbn, title: w.title }
+    } catch {
+      setUnknownIsbns((u) => (u.includes(isbn) ? u : [...u, isbn]))
+      return { isbn, title: null }
+    }
+  }, [])
+
+  const scanner = barcode && (
+    <BarcodeScanner
+      onCode={onCode}
+      onClose={() => {
+        setBarcode(false)
+        setStep('review')
+      }}
+    />
+  )
 
   async function scan(files: FileList | null) {
     if (!files?.length) return
@@ -76,7 +108,7 @@ export default function ScanFlow() {
         body: JSON.stringify({
           title: title.trim() || undefined,
           defaultStatus: status,
-          books: books.map(({ workId, title, author, coverUrl, year }) => ({ workId, title, author, coverUrl, year })),
+          books: books.map(({ workId, title, author, coverUrl, year, isbn }) => ({ workId, title, author, coverUrl, year, isbn })),
         }),
       })
       const data = await res.json().catch(() => ({}))
@@ -99,6 +131,7 @@ export default function ScanFlow() {
     return (
       <div className="mx-auto max-w-xl text-center">
         {fileInputs}
+        {scanner}
         <h1 className="page-title">Fotografeer je boekenplank</h1>
         <p className="page-subtitle mx-auto max-w-md">
           Wij lezen de ruggen, jij vinkt aan wat klopt. Binnen een minuut heb je een lijst om te delen.
@@ -109,6 +142,9 @@ export default function ScanFlow() {
           </Button>
           <Button size="lg" variant="outline" onClick={() => libraryInput.current?.click()} className="w-full">
             <ImagePlus /> Kies uit je foto&apos;s
+          </Button>
+          <Button size="lg" variant="outline" onClick={() => setBarcode(true)} className="w-full">
+            <ScanBarcode /> Scan barcodes
           </Button>
           <button type="button" onClick={() => setStep('review')} className="mt-1 text-sm text-muted-foreground hover:text-foreground">
             <PenLine className="mr-1 inline size-3.5" /> Of typ titels zelf in
@@ -139,6 +175,7 @@ export default function ScanFlow() {
   return (
     <div className="mx-auto max-w-2xl">
       {fileInputs}
+      {scanner}
       <button type="button" onClick={() => { setItems([]); setStep('pick') }} className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" /> Opnieuw
       </button>
@@ -187,9 +224,19 @@ export default function ScanFlow() {
       <div className="mt-4">
         <p className="mb-2 text-sm font-medium">Mist er een boek?</p>
         <BookSearch onPick={addManual} autoFocus={items.length === 0} />
-        <button type="button" onClick={() => libraryInput.current?.click()} className="mt-2 text-sm text-primary hover:underline">
-          <ImagePlus className="mr-1 inline size-3.5" /> Nog een foto toevoegen
-        </button>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+          <button type="button" onClick={() => libraryInput.current?.click()} className="text-sm text-primary hover:underline">
+            <ImagePlus className="mr-1 inline size-3.5" /> Nog een foto toevoegen
+          </button>
+          <button type="button" onClick={() => setBarcode(true)} className="text-sm text-primary hover:underline">
+            <ScanBarcode className="mr-1 inline size-3.5" /> Barcodes scannen
+          </button>
+        </div>
+        {unknownIsbns.length > 0 && (
+          <p className="mt-3 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+            Niet gevonden: {unknownIsbns.join(', ')}. Typ de titel hierboven om ze toe te voegen.
+          </p>
+        )}
       </div>
 
       <section className="mt-8">

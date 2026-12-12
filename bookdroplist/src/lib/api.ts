@@ -45,6 +45,8 @@ export interface IncomingBook {
   author?: string | null
   coverUrl?: string | null
   year?: number | null
+  /** ISBN-13 from a scanned barcode, stored on the list entry */
+  isbn?: string | null
 }
 
 export function parseBooks(value: unknown): IncomingBook[] {
@@ -57,14 +59,23 @@ export function parseBooks(value: unknown): IncomingBook[] {
       author: typeof b.author === 'string' ? b.author.trim().slice(0, 200) : null,
       coverUrl: typeof b.coverUrl === 'string' && /^https:\/\//.test(b.coverUrl) ? b.coverUrl.slice(0, 500) : null,
       year: typeof b.year === 'number' && Number.isInteger(b.year) ? b.year : null,
+      isbn: typeof b.isbn === 'string' && /^97[89]\d{10}$/.test(b.isbn) ? b.isbn : null,
     }))
     .filter((b) => b.title.length > 0)
   if (books.length > 200) throw new HttpError(400, 'Te veel boeken in één keer')
   return books
 }
 
-/** Each incoming book to a books.id (work), via the upsert_work database function */
-export async function upsertWorks(client: SupabaseClient, books: IncomingBook[]): Promise<string[]> {
+export interface SavedBook {
+  bookId: string
+  isbn: string | null
+}
+
+/**
+ * Each incoming book to a books.id (work), via the upsert_work database
+ * function. Duplicates (same work twice) are merged; the first ISBN wins.
+ */
+export async function upsertWorks(client: SupabaseClient, books: IncomingBook[]): Promise<SavedBook[]> {
   const ids = await Promise.all(
     books.map(async (b) => {
       const { data, error } = await client.rpc('upsert_work', {
@@ -81,9 +92,16 @@ export async function upsertWorks(client: SupabaseClient, books: IncomingBook[])
       return data as string
     }),
   )
-  const found = ids.filter((id): id is string => !!id)
+  const saved = new Map<string, SavedBook>()
+  ids.forEach((id, i) => {
+    if (!id) return
+    const prev = saved.get(id)
+    if (!prev) saved.set(id, { bookId: id, isbn: books[i].isbn ?? null })
+    else if (!prev.isbn && books[i].isbn) prev.isbn = books[i].isbn ?? null
+  })
+  const found = [...saved.values()]
   // Link to Wikidata in the background, after the response is sent
-  after(() => enrichWorks(client, found))
+  after(() => enrichWorks(client, found.map((b) => b.bookId)))
   return found
 }
 
