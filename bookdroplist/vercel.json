@@ -1,7 +1,3 @@
 {
-  "functions": {
-    "src/app/api/process-image/route.ts": {
-      "maxDuration": 60
-    }
-  }
+  "regions": ["arn1"]
 }
