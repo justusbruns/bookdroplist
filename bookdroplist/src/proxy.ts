@@ -13,6 +13,12 @@ export async function proxy(request: NextRequest) {
     return response
   }
 
+  // Visitors without a Supabase session cookie: nothing to refresh, so skip
+  // the round trip to Supabase Auth
+  if (!request.cookies.getAll().some((c) => c.name.startsWith('sb-'))) {
+    return response
+  }
+
   const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
       getAll() {

@@ -134,16 +134,13 @@ function mapList(row: ListRow, userId: string | null) {
   }
 }
 
-export async function getEntries(db: Db, listId: string, defaultStatus: Status): Promise<EntryView[]> {
-  const { data } = await db
-    .from('list_books')
-    .select('id, position, status, price, last_seen_at, book:books(id, title, author, cover_url, publication_year, description, publisher)')
-    .eq('list_id', listId)
-    .order('position')
-    .returns<EntryRow[]>()
+const ENTRY_COLUMNS =
+  'id, position, status, price, last_seen_at, book:books(id, title, author, cover_url, publication_year, description, publisher)'
 
-  return (data ?? [])
+function mapEntries(rows: EntryRow[], defaultStatus: Status): EntryView[] {
+  return rows
     .filter((e) => e.book)
+    .sort((a, b) => a.position - b.position)
     .map((e) => {
       const own = isStatus(e.status) ? e.status : null
       return {
@@ -164,45 +161,55 @@ export async function getEntries(db: Db, listId: string, defaultStatus: Status):
     })
 }
 
-export async function getList(db: Db, slug: string, userId: string | null): Promise<ListView | null> {
-  const { data: row } = await db
-    .from('lists')
-    .select(LIST_COLUMNS)
-    .eq('share_url', slug)
-    .maybeSingle<ListRow>()
+export async function getEntries(db: Db, listId: string, defaultStatus: Status): Promise<EntryView[]> {
+  const { data } = await db
+    .from('list_books')
+    .select(ENTRY_COLUMNS)
+    .eq('list_id', listId)
+    .order('position')
+    .returns<EntryRow[]>()
+  return mapEntries(data ?? [], defaultStatus)
+}
+
+/**
+ * A list with its books in one database round trip. The user id may be a
+ * promise, so the session check runs at the same time as the query.
+ */
+export async function getList(
+  db: Db,
+  slug: string,
+  userId: string | null | Promise<string | null>,
+): Promise<ListView | null> {
+  const [{ data: row }, uid] = await Promise.all([
+    db
+      .from('lists')
+      .select(`${LIST_COLUMNS}, list_books(${ENTRY_COLUMNS})`)
+      .eq('share_url', slug)
+      .maybeSingle<ListRow & { list_books: EntryRow[] | null }>(),
+    userId,
+  ])
   if (!row) return null
-  const list = mapList(row, userId)
-  const entries = await getEntries(db, row.id, list.defaultStatus)
-  return { ...list, entries }
+  const list = mapList(row, uid)
+  return { ...list, entries: mapEntries(row.list_books ?? [], list.defaultStatus) }
 }
 
 export async function getMyLists(db: Db, userId: string): Promise<ListSummary[]> {
+  // Lists, book counts and up to four covers each, in one round trip
   const { data: rows } = await db
     .from('lists')
-    .select(`${LIST_COLUMNS}, list_books(count)`)
+    .select(`${LIST_COLUMNS}, list_books(count), covers:list_books(position, book:books(title, cover_url))`)
     .eq('user_id', userId)
     .order('updated_at', { ascending: false, nullsFirst: false })
-    .returns<(ListRow & { list_books: { count: number }[] })[]>()
-  if (!rows?.length) return []
+    .order('position', { referencedTable: 'covers' })
+    .limit(4, { referencedTable: 'covers' })
+    .returns<
+      (ListRow & {
+        list_books: { count: number }[]
+        covers: { position: number; book: { title: string; cover_url: string | null } | null }[] | null
+      })[]
+    >()
 
-  // A few covers per list for the overview
-  const { data: coverRows } = await db
-    .from('list_books')
-    .select('list_id, position, book:books(title, cover_url)')
-    .in('list_id', rows.map((r) => r.id))
-    .order('position')
-    .limit(400)
-    .returns<{ list_id: string; position: number; book: { title: string; cover_url: string | null } | null }[]>()
-
-  const covers = new Map<string, ListSummary['covers']>()
-  for (const c of coverRows ?? []) {
-    if (!c.book) continue
-    const arr = covers.get(c.list_id) ?? []
-    if (arr.length < 4) arr.push({ title: c.book.title, coverUrl: c.book.cover_url })
-    covers.set(c.list_id, arr)
-  }
-
-  return rows.map((r) => {
+  return (rows ?? []).map((r) => {
     const l = mapList(r, userId)
     return {
       id: l.id,
@@ -215,7 +222,9 @@ export async function getMyLists(db: Db, userId: string): Promise<ListSummary[]>
       locationName: l.locationName,
       updatedAt: l.updatedAt,
       bookCount: r.list_books?.[0]?.count ?? 0,
-      covers: covers.get(r.id) ?? [],
+      covers: (r.covers ?? [])
+        .filter((c) => c.book)
+        .map((c) => ({ title: c.book!.title, coverUrl: c.book!.cover_url })),
     }
   })
 }
