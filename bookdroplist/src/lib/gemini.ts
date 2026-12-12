@@ -26,6 +26,8 @@ function gemini(): GoogleGenAI {
   if (!apiKey) throw new Error('GEMINI_API_KEY is not configured')
   client ??= new GoogleGenAI({
     apiKey,
+    // The SDK defaults to v1, which lacks the -latest aliases and the newest models
+    apiVersion: 'v1beta',
     // Lets a test point the app at a local stand-in
     ...(process.env.GEMINI_BASE_URL ? { httpOptions: { baseUrl: process.env.GEMINI_BASE_URL } } : {}),
   })
