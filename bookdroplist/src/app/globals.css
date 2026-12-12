@@ -303,3 +303,23 @@
   outline: 2px solid hsl(var(--ring));
   outline-offset: 4px;
 }
+
+/* Camera: a white flash when a photo is taken, and caught books sliding in */
+@keyframes camera-flash {
+  from { opacity: 0.8; }
+  to { opacity: 0; }
+}
+.camera-flash {
+  animation: camera-flash 0.35s ease-out forwards;
+}
+@keyframes catch-in {
+  from { opacity: 0; transform: translateY(0.5rem); }
+  to { opacity: 1; transform: none; }
+}
+.catch-in {
+  animation: catch-in 0.25s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .camera-flash, .catch-in { animation: none; }
+  .camera-flash { opacity: 0; }
+}

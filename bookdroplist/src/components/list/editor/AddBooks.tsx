@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react'
 import { Camera, Loader2, ScanBarcode } from 'lucide-react'
-import BarcodeScanner, { type ScanResult } from '../../flow/BarcodeScanner'
+import CameraScanner, { type ScanResult } from '../../flow/CameraScanner'
 import BookSearch from '../../BookSearch'
 import { Button } from '../../ui/Button'
 import { api, CONFIDENT, errorText, findIsbn, recognizePhotos } from '@/lib/client'
@@ -93,7 +93,7 @@ export default function AddBooks({
           <ScanBarcode /> Barcode
         </Button>
       </div>
-      {scanning && <BarcodeScanner onCode={onCode} onClose={closeScanner} />}
+      {scanning && <CameraScanner onCode={onCode} onClose={closeScanner} />}
     </section>
   )
 }

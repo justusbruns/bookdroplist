@@ -1,0 +1,317 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { BookOpen, Check, Flashlight, ImagePlus, Loader2, ScanBarcode, X } from 'lucide-react'
+import { createDetector } from '@/lib/barcode'
+import { isIsbn13 } from '@/lib/isbn'
+import { bookCount } from '@/lib/text'
+import { cn } from '@/lib/cn'
+
+export interface ScanResult {
+  isbn: string
+  /** Title when found, null when the ISBN is unknown */
+  title: string | null
+}
+
+/** One line in the tray at the bottom: a scanned barcode or a shelf photo */
+type Catch =
+  | (ScanResult & { kind: 'code'; pending: boolean })
+  | { kind: 'photo'; key: string; thumb: string; count: number | null; failed?: boolean }
+
+/** Only the middle of the frame is searched for barcodes, at most this wide */
+const DETECT_WIDTH = 1280
+
+/** A short beep; browsers that block sound before a tap stay silent */
+function beep(ctx: AudioContext | null) {
+  if (!ctx || ctx.state !== 'running') return
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+  osc.frequency.value = 1500
+  gain.gain.setValueAtTime(0.15, ctx.currentTime)
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12)
+  osc.connect(gain).connect(ctx.destination)
+  osc.start()
+  osc.stop(ctx.currentTime + 0.12)
+}
+
+/**
+ * Full-screen camera. It keeps reading ISBN barcodes: hold books in front of
+ * it one after another, each new ISBN goes to onCode. With onPhotos it is
+ * also a camera for shelves: the round button takes the current frame and
+ * hands it over to be read, and the picture button picks saved photos. The
+ * tray at the bottom shows what was caught. `top` sits in the top bar (where
+ * the books go).
+ */
+export default function CameraScanner({
+  onCode,
+  onPhotos,
+  onClose,
+  top,
+}: {
+  onCode: (isbn: string) => Promise<ScanResult>
+  /** Read shelf photos; resolves to the number of books read, null when it failed */
+  onPhotos?: (files: File[]) => Promise<number | null>
+  onClose: () => void
+  top?: React.ReactNode
+}) {
+  const video = useRef<HTMLVideoElement>(null)
+  const gallery = useRef<HTMLInputElement>(null)
+  const audio = useRef<AudioContext | null>(null)
+  const [state, setState] = useState<'starting' | 'scanning' | 'error'>('starting')
+  const [error, setError] = useState<string | null>(null)
+  const [caught, setCaught] = useState<Catch[]>([])
+  const [torch, setTorch] = useState<boolean | null>(null)
+  const [flash, setFlash] = useState(0)
+  const track = useRef<MediaStreamTrack | null>(null)
+  const shelf = !!onPhotos
+
+  useEffect(() => {
+    let stopped = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let stream: MediaStream | null = null
+    const seen = new Set<string>()
+    const crop = document.createElement('canvas')
+
+    async function start() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          // Shelf photos are sent at 1600 px at most, so full HD is enough
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false,
+        })
+        if (stopped) return stream.getTracks().forEach((t) => t.stop())
+        const v = video.current!
+        v.srcObject = stream
+        await v.play()
+        track.current = stream.getVideoTracks()[0] ?? null
+        const caps = track.current?.getCapabilities?.() as { torch?: boolean } | undefined
+        if (caps?.torch) setTorch(false)
+
+        const detector = await createDetector()
+        if (stopped) return
+        setState('scanning')
+
+        const tick = async () => {
+          if (stopped) return
+          try {
+            if (v.readyState >= 2 && v.videoWidth) {
+              // The middle of the frame, scaled down: quicker to search, also for the WebAssembly reader
+              const sw = v.videoWidth * 0.8
+              const sh = v.videoHeight * 0.6
+              const scale = Math.min(1, DETECT_WIDTH / sw)
+              crop.width = Math.round(sw * scale)
+              crop.height = Math.round(sh * scale)
+              crop.getContext('2d')!.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, crop.width, crop.height)
+              for (const { rawValue } of await detector.detect(crop)) {
+                const code = rawValue.replace(/\D/g, '')
+                if (!isIsbn13(code) || seen.has(code)) continue
+                seen.add(code)
+                navigator.vibrate?.(60)
+                beep(audio.current)
+                setCaught((c) => [{ kind: 'code', isbn: code, title: null, pending: true }, ...c])
+                onCode(code).then((res) =>
+                  setCaught((c) => c.map((x) => (x.kind === 'code' && x.isbn === code ? { ...x, ...res, pending: false } : x))),
+                )
+              }
+            }
+          } catch {
+            /* a frame that could not be read */
+          }
+          timer = setTimeout(tick, 180)
+        }
+        tick()
+      } catch (err) {
+        setState('error')
+        setError(
+          err instanceof DOMException && err.name === 'NotAllowedError'
+            ? 'Geef de browser toegang tot je camera.'
+            : 'De camera kon niet worden gestart.',
+        )
+      }
+    }
+    start()
+
+    return () => {
+      stopped = true
+      if (timer) clearTimeout(timer)
+      stream?.getTracks().forEach((t) => t.stop())
+    }
+  }, [onCode])
+
+  useEffect(() => () => void audio.current?.close().catch(() => {}), [])
+
+  // Sound may only start after a tap
+  function wakeAudio() {
+    try {
+      audio.current ??= new AudioContext()
+      if (audio.current.state === 'suspended') audio.current.resume().catch(() => {})
+    } catch {
+      /* no sound then */
+    }
+  }
+
+  async function toggleTorch() {
+    if (!track.current || torch === null) return
+    try {
+      await track.current.applyConstraints({ advanced: [{ torch: !torch } as MediaTrackConstraintSet] })
+      setTorch(!torch)
+    } catch {
+      setTorch(null)
+    }
+  }
+
+  function read(files: File[]) {
+    if (!onPhotos || !files.length) return
+    const key = `${Date.now()}-${Math.random()}`
+    setCaught((c) => [{ kind: 'photo', key, thumb: URL.createObjectURL(files[0]), count: null }, ...c])
+    onPhotos(files).then((count) =>
+      setCaught((c) =>
+        c.map((x) => (x.kind === 'photo' && x.key === key ? { ...x, count: count ?? 0, failed: count === null } : x)),
+      ),
+    )
+  }
+
+  function shoot() {
+    const v = video.current
+    if (!v || state !== 'scanning' || !v.videoWidth) return
+    const canvas = document.createElement('canvas')
+    canvas.width = v.videoWidth
+    canvas.height = v.videoHeight
+    canvas.getContext('2d')!.drawImage(v, 0, 0)
+    setFlash((f) => f + 1)
+    canvas.toBlob((blob) => blob && read([new File([blob], 'plank.jpg', { type: 'image/jpeg' })]), 'image/jpeg', 0.9)
+  }
+
+  const found = caught.reduce(
+    (n, c) => n + (c.kind === 'code' ? (c.title ? 1 : 0) : (c.count ?? 0)),
+    0,
+  )
+  const busy = caught.some((c) => (c.kind === 'code' ? c.pending : c.count === null))
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex flex-col bg-black text-white"
+      role="dialog"
+      aria-modal
+      aria-label={shelf ? 'Camera' : 'Barcodes scannen'}
+      onPointerDown={wakeAudio}
+    >
+      <div className="relative flex-1 overflow-hidden">
+        <video ref={video} playsInline muted className="absolute inset-0 h-full w-full object-cover" />
+        {/* Shutter flash */}
+        {flash > 0 && <div key={flash} className="camera-flash pointer-events-none absolute inset-0 bg-white" />}
+        {/* Where barcodes are searched; for barcodes only, a box to aim with */}
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          {shelf ? (
+            <div className="relative h-[60%] w-[80%]">
+              {['left-0 top-0 border-l-2 border-t-2 rounded-tl-xl', 'right-0 top-0 border-r-2 border-t-2 rounded-tr-xl', 'bottom-0 left-0 border-b-2 border-l-2 rounded-bl-xl', 'bottom-0 right-0 border-b-2 border-r-2 rounded-br-xl'].map((c) => (
+                <span key={c} className={cn('absolute size-8 border-white/80', c)} />
+              ))}
+            </div>
+          ) : (
+            <div className="h-32 w-72 max-w-[80%] rounded-xl border-2 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]" />
+          )}
+        </div>
+        <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 p-4" style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }}>
+          <button type="button" onClick={onClose} aria-label="Sluiten" className="grid size-11 shrink-0 place-items-center rounded-full bg-black/50 backdrop-blur">
+            <X className="size-6" />
+          </button>
+          <div className="min-w-0">{top}</div>
+          {torch !== null ? (
+            <button type="button" onClick={toggleTorch} aria-label={torch ? 'Lamp uit' : 'Lamp aan'} className={cn('grid size-11 shrink-0 place-items-center rounded-full backdrop-blur', torch ? 'bg-white text-black' : 'bg-black/50')}>
+              <Flashlight className="size-5" />
+            </button>
+          ) : (
+            <span className="size-11 shrink-0" />
+          )}
+        </div>
+        <p className="absolute inset-x-6 bottom-4 mx-auto w-fit rounded-2xl bg-black/55 px-3 py-1.5 text-center text-sm text-white backdrop-blur">
+          {state === 'starting'
+            ? 'Camera starten…'
+            : state === 'error'
+              ? error
+              : shelf
+                ? 'Druk op de knop voor een foto van de plank, of houd een barcode in beeld'
+                : 'Houd de barcode op de achterkant in het kader'}
+        </p>
+      </div>
+
+      <div className="bg-black px-4 pt-3" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+        {caught.length > 0 && (
+          <ul className="mb-3 max-h-[22vh] space-y-1.5 overflow-auto text-sm" aria-live="polite">
+            {caught.slice(0, 8).map((c) =>
+              c.kind === 'code' ? (
+                <li key={c.isbn} className="catch-in flex items-center gap-2">
+                  {c.pending ? <Loader2 className="size-4 shrink-0 animate-spin" /> : c.title ? <Check className="size-4 shrink-0 text-green-400" /> : <ScanBarcode className="size-4 shrink-0 text-amber-400" />}
+                  <span className="line-clamp-1">{c.pending ? c.isbn : c.title ?? `${c.isbn}: niet gevonden, typ de titel straks zelf`}</span>
+                </li>
+              ) : (
+                <li key={c.key} className="catch-in flex items-center gap-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={c.thumb} alt="" className="h-6 w-8 shrink-0 rounded object-cover" />
+                  <span className="line-clamp-1">
+                    {c.count === null ? (
+                      <><Loader2 className="mr-1 inline size-4 animate-spin" /> Plank lezen…</>
+                    ) : c.failed ? (
+                      'Deze foto kon niet worden gelezen'
+                    ) : c.count ? (
+                      `Plank: ${bookCount(c.count)}`
+                    ) : (
+                      'Geen boeken gevonden op deze foto'
+                    )}
+                  </span>
+                </li>
+              ),
+            )}
+          </ul>
+        )}
+
+        {shelf ? (
+          <div className="grid grid-cols-3 items-center">
+            <button
+              type="button"
+              onClick={() => gallery.current?.click()}
+              aria-label="Kies uit je foto's"
+              title="Kies uit je foto's"
+              className="grid size-12 place-items-center justify-self-start rounded-full bg-white/15"
+            >
+              <ImagePlus className="size-6" />
+            </button>
+            <button
+              type="button"
+              onClick={shoot}
+              disabled={state !== 'scanning'}
+              aria-label="Foto van de plank"
+              className="size-[4.5rem] justify-self-center rounded-full border-4 border-white p-1 transition-transform active:scale-90 disabled:opacity-40"
+            >
+              <span className="block size-full rounded-full bg-white" />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-12 items-center gap-1.5 justify-self-end whitespace-nowrap rounded-full bg-primary px-4 font-medium text-primary-foreground"
+            >
+              {busy ? <Loader2 className="size-4 animate-spin" /> : found ? <BookOpen className="size-4" /> : null}
+              {found ? `Klaar · ${found}` : 'Klaar'}
+            </button>
+            <input
+              ref={gallery}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(e) => {
+                read(Array.from(e.target.files ?? []).slice(0, 4))
+                e.target.value = ''
+              }}
+            />
+          </div>
+        ) : (
+          <button type="button" onClick={onClose} className="h-12 w-full rounded-lg bg-primary font-medium text-primary-foreground">
+            {found ? `Klaar, ${bookCount(found)} toegevoegd` : 'Klaar'}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}

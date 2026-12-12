@@ -1,7 +1,7 @@
 // Browser only: reading EAN-13 barcodes from the camera
 
 interface Detector {
-  detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]>
+  detect(source: HTMLVideoElement | HTMLCanvasElement): Promise<{ rawValue: string }[]>
 }
 
 /**

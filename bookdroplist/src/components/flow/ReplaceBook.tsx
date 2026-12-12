@@ -5,7 +5,7 @@ import { ScanBarcode, Trash2 } from 'lucide-react'
 import Sheet from '../ui/Sheet'
 import BookSearch from '../BookSearch'
 import { Button } from '../ui/Button'
-import BarcodeScanner, { type ScanResult } from './BarcodeScanner'
+import CameraScanner, { type ScanResult } from './CameraScanner'
 import { findIsbn } from '@/lib/client'
 import type { ChecklistItem } from './Checklist'
 import type { WorkCandidate } from '@/lib/types'
@@ -40,7 +40,7 @@ export default function ReplaceBook({
     [onReplace],
   )
 
-  if (scanning) return <BarcodeScanner onCode={onCode} onClose={() => setScanning(false)} />
+  if (scanning) return <CameraScanner onCode={onCode} onClose={() => setScanning(false)} />
 
   return (
     <Sheet label="Ander boek kiezen" onClose={onClose}>

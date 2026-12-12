@@ -1,16 +1,15 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { ArrowLeft, Camera, Check, ImagePlus, Loader2, PenLine, ScanBarcode } from 'lucide-react'
-import BarcodeScanner, { type ScanResult } from './BarcodeScanner'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { ArrowLeft, Camera, Check, ChevronDown, ImagePlus, Loader2, PenLine } from 'lucide-react'
+import CameraScanner, { type ScanResult } from './CameraScanner'
 import Checklist, { type ChecklistItem } from './Checklist'
 import ReplaceBook from './ReplaceBook'
 import { Button } from '../ui/Button'
 import Alert from '../ui/Alert'
 import BookSearch from '../BookSearch'
 import { api, CONFIDENT, errorText, findIsbn, recognizePhotos } from '@/lib/client'
-import { onPendingPhotos, takePendingPhotos } from '@/lib/pendingPhotos'
 import { bookCount } from '@/lib/text'
 import type { RecognizedBook, WorkCandidate } from '@/lib/types'
 
@@ -35,13 +34,56 @@ function applyMatch(prev: ChecklistItem[], book: RecognizedBook): ChecklistItem[
   )
 }
 
+export interface TargetList {
+  slug: string
+  title: string
+}
+
+/** Where the books go: a new list or one of mine. A native select, dressed as a pill. */
+function TargetPicker({
+  lists,
+  value,
+  onChange,
+  className,
+}: {
+  lists: TargetList[]
+  value: string
+  onChange: (slug: string) => void
+  className?: string
+}) {
+  const name = lists.find((l) => l.slug === value)?.title ?? 'Nieuwe lijst'
+  return (
+    <label className={className}>
+      <span className="sr-only">Waar komen de boeken?</span>
+      <span aria-hidden className="pointer-events-none flex min-w-0 items-center gap-1">
+        <span className="shrink-0 opacity-70">Naar</span>
+        <span className="truncate font-medium">{name}</span>
+        <ChevronDown className="size-4 shrink-0" />
+      </span>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0">
+        <option value="">Nieuwe lijst</option>
+        {lists.map((l) => (
+          <option key={l.slug} value={l.slug}>{l.title}</option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
 /**
- * New list: photo (or barcodes, or typing) → checklist → name → list.
+ * Adding books: the camera (shelf photos and barcodes at once), saved photos
+ * or typing → checklist → a new list or one of mine.
+ * ?camera=1 opens the camera straight away; ?naar=<slug> picks the list.
  */
-export default function ScanFlow() {
+export default function ScanFlow({ lists }: { lists: TargetList[] }) {
   const router = useRouter()
-  const cameraInput = useRef<HTMLInputElement>(null)
+  const params = useSearchParams()
+  const pathname = usePathname()
   const libraryInput = useRef<HTMLInputElement>(null)
+  const [target, setTarget] = useState(() => {
+    const naar = params.get('naar')
+    return lists.some((l) => l.slug === naar) ? naar! : ''
+  })
   const [step, setStep] = useState<Step>('pick')
   const [items, setItems] = useState<ChecklistItem[]>([])
   const [title, setTitle] = useState('')
@@ -65,8 +107,9 @@ export default function ScanFlow() {
   }, [])
 
   // The checklist appears as soon as the spines are read; matches fill it in
-  const read = useCallback(async (files: FileList | File[] | null) => {
-    if (!files?.length) return
+  const read = useCallback(async (files: FileList | File[] | null): Promise<number | null> => {
+    if (!files?.length) return null
+    let count = 0
     setError(null)
     setStep((s) => (s === 'review' ? s : 'reading'))
     setPreview(URL.createObjectURL(files[0]))
@@ -74,6 +117,7 @@ export default function ScanFlow() {
     try {
       await recognizePhotos(files, (event) => {
         if (event.type === 'read') {
+          count = event.books.length
           setItems((prev) =>
             merge(prev, event.books.map((b) => ({ ...b, pending: true, checked: b.confidence >= CONFIDENT }))),
           )
@@ -84,23 +128,29 @@ export default function ScanFlow() {
         }
       })
       setStep('review')
+      return count
     } catch (err) {
       setError(errorText(err))
       setStep((s) => (s === 'reading' ? 'pick' : s))
+      return null
     } finally {
       setReadingMore(false)
     }
   }, [])
 
-  // A photo taken with the camera button in the menu
+  const readPhotos = useCallback((files: File[]) => read(files), [read])
+
+  // The camera button in the menu links here with ?camera=1; drop it so Back and reload don't reopen it
+  const openCamera = params.get('camera') === '1'
+  const [cameraAsked, setCameraAsked] = useState(false)
+  if (openCamera !== cameraAsked) {
+    setCameraAsked(openCamera)
+    if (openCamera) setScanning(true)
+  }
   useEffect(() => {
-    const pickUp = () => {
-      const files = takePendingPhotos()
-      if (files) read(files)
-    }
-    pickUp()
-    return onPendingPhotos(pickUp)
-  }, [read])
+    if (!openCamera) return
+    router.replace(target ? `${pathname}?naar=${target}` : pathname, { scroll: false })
+  }, [openCamera, router, target, pathname])
 
   function addManual(w: WorkCandidate) {
     setItems((prev) => merge(prev, [{ ...w, key: w.workId ?? `m:${w.title.toLowerCase()}`, confidence: 1, checked: true }]))
@@ -123,17 +173,21 @@ export default function ScanFlow() {
     if (!books.length) return
     setStep('saving')
     setError(null)
+    const payload = books.map(({ workId, title, author, coverUrl, year, isbn }) => ({ workId, title, author, coverUrl, year, isbn }))
     try {
-      const { slug } = await api<{ slug: string }>('/api/lists', {
-        method: 'POST',
-        body: {
-          title: title.trim() || undefined,
-          books: books.map(({ workId, title, author, coverUrl, year, isbn }) => ({ workId, title, author, coverUrl, year, isbn })),
-        },
-      })
-      router.push(`/l/${slug}?nieuw=1`)
+      if (target) {
+        await api(`/api/lists/${target}/entries`, { method: 'POST', body: { books: payload } })
+        router.push(`/l/${target}`)
+        router.refresh()
+      } else {
+        const { slug } = await api<{ slug: string }>('/api/lists', {
+          method: 'POST',
+          body: { title: title.trim() || undefined, books: payload },
+        })
+        router.push(`/l/${slug}?nieuw=1`)
+      }
     } catch (err) {
-      setError(errorText(err, 'De lijst kon niet worden gemaakt'))
+      setError(errorText(err, target ? 'Toevoegen lukte niet' : 'De lijst kon niet worden gemaakt'))
       setStep('review')
     }
   }
@@ -141,14 +195,24 @@ export default function ScanFlow() {
   // Inputs and scanner stay mounted across steps
   const shared = (
     <>
-      <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => read(e.target.files)} />
       <input ref={libraryInput} type="file" accept="image/*" multiple hidden onChange={(e) => read(e.target.files)} />
       {scanning && (
-        <BarcodeScanner
+        <CameraScanner
           onCode={onCode}
+          onPhotos={readPhotos}
+          top={
+            lists.length > 0 && (
+              <TargetPicker
+                lists={lists}
+                value={target}
+                onChange={setTarget}
+                className="relative flex h-11 max-w-full items-center rounded-full bg-black/50 px-4 text-sm backdrop-blur"
+              />
+            )
+          }
           onClose={() => {
             setScanning(false)
-            setStep('review')
+            setStep((s) => (s !== 'pick' || items.length || unknownIsbns.length ? (s === 'reading' ? s : 'review') : s))
           }}
         />
       )}
@@ -172,17 +236,14 @@ export default function ScanFlow() {
         {shared}
         <h1 className="page-title">Fotografeer je boekenplank</h1>
         <p className="page-subtitle mx-auto max-w-md">
-          Wij lezen de ruggen, jij vinkt aan wat klopt. Binnen een minuut heb je een lijst om te delen.
+          Wij lezen de ruggen, jij vinkt aan wat klopt. Houd je een boek met de achterkant voor de camera, dan pakt hij de barcode vanzelf.
         </p>
         <div className="mt-8 flex flex-col gap-3">
-          <Button size="xl" onClick={() => cameraInput.current?.click()} className="w-full">
-            <Camera /> Foto maken
+          <Button size="xl" onClick={() => setScanning(true)} className="w-full">
+            <Camera /> Camera
           </Button>
           <Button size="lg" variant="outline" onClick={() => libraryInput.current?.click()} className="w-full">
             <ImagePlus /> Kies uit je foto&apos;s
-          </Button>
-          <Button size="lg" variant="outline" onClick={() => setScanning(true)} className="w-full">
-            <ScanBarcode /> Scan barcodes
           </Button>
           <button type="button" onClick={() => setStep('review')} className="mt-1 text-sm text-muted-foreground hover:text-foreground">
             <PenLine className="mr-1 inline size-3.5" /> Of typ titels zelf in
@@ -197,6 +258,7 @@ export default function ScanFlow() {
   if (step === 'reading') {
     return (
       <div className="mx-auto max-w-md text-center">
+        {shared}
         {preview && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={preview} alt="" className="mx-auto mb-6 max-h-64 rounded-lg object-cover opacity-70 shadow-md" />
@@ -232,7 +294,7 @@ export default function ScanFlow() {
         ) : items.length ? (
           'Vink uit wat niet klopt. Verkeerd boek? Tik op het potlood.'
         ) : (
-          'Zoek op titel, schrijver of ISBN, of scan de barcodes.'
+          'Zoek op titel, schrijver of ISBN, of pak de camera.'
         )}
       </p>
 
@@ -253,11 +315,11 @@ export default function ScanFlow() {
       )}
 
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <Button variant="outline" size="lg" onClick={() => cameraInput.current?.click()} disabled={readingMore}>
-          <Camera /> Nog een foto
-        </Button>
         <Button variant="outline" size="lg" onClick={() => setScanning(true)}>
-          <ScanBarcode /> Barcodes
+          <Camera /> Camera
+        </Button>
+        <Button variant="outline" size="lg" onClick={() => libraryInput.current?.click()} disabled={readingMore}>
+          <ImagePlus /> Uit je foto&apos;s
         </Button>
       </div>
 
@@ -271,9 +333,24 @@ export default function ScanFlow() {
         )}
       </div>
 
-      <section className="mt-8">
-        <label htmlFor="list-title" className="section-title block">Naam van de lijst</label>
-        <input id="list-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Mijn boeken" className="input mt-2" maxLength={120} />
+      <section className="mt-8 space-y-3">
+        {lists.length > 0 && (
+          <div>
+            <p className="section-title">Waar komen ze?</p>
+            <TargetPicker
+              lists={lists}
+              value={target}
+              onChange={setTarget}
+              className="input relative mt-2 flex items-center"
+            />
+          </div>
+        )}
+        {!target && (
+          <div>
+            <label htmlFor="list-title" className="section-title block">Naam van de nieuwe lijst</label>
+            <input id="list-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Mijn boeken" className="input mt-2" maxLength={120} />
+          </div>
+        )}
       </section>
 
       {error && <Alert className="mt-4">{error}</Alert>}
@@ -281,7 +358,11 @@ export default function ScanFlow() {
       <div className="sticky bottom-24 z-10 mt-8 md:bottom-4">
         <Button size="xl" className="w-full shadow-lg" disabled={!checked || step === 'saving'} onClick={save}>
           {step === 'saving' ? <Loader2 className="animate-spin" /> : <Check />}
-          {step === 'saving' ? 'Lijst maken…' : `Maak lijst met ${bookCount(checked)}`}
+          {step === 'saving'
+            ? target ? 'Toevoegen…' : 'Lijst maken…'
+            : target
+              ? `Zet ${bookCount(checked)} op ${lists.find((l) => l.slug === target)?.title}`
+              : `Maak lijst met ${bookCount(checked)}`}
         </Button>
       </div>
     </div>
