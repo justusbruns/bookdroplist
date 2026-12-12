@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { cache } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ExternalLink, MapPin, Pencil, PartyPopper, Plus } from 'lucide-react'
+import { ExternalLink, Lightbulb, MapPin, Pencil, PartyPopper, Plus } from 'lucide-react'
 import { db } from '@/lib/api'
 import { getSession } from '@/lib/session'
 import { describeList, getList } from '@/lib/lists'
@@ -10,6 +10,7 @@ import { bookCount, hostOf } from '@/lib/text'
 import { timeAgo } from '@/lib/time'
 import ShareButton from '@/components/ShareButton'
 import ListBooks from '@/components/list/ListBooks'
+import LeaveButton from '@/components/list/LeaveButton'
 import { LinkButton } from '@/components/ui/Button'
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ nieuw?: string }> }
@@ -18,14 +19,8 @@ type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ nieuw?
 const load = cache(async function load(slug: string) {
   const sessionPromise = getSession()
   const client = await db()
-  const list = await getList(client, slug, sessionPromise.then((s) => s?.userId ?? null))
-  // "van Sanne": only for public lists of someone with a public page
-  const { data: owner } = list?.isPublic
-    ? await client
-        .rpc('list_owner_profile', { p_list_id: list.id })
-        .maybeSingle<{ handle: string; display_name: string | null }>()
-    : { data: null }
-  return { list, owner }
+  const [list, session] = await Promise.all([getList(client, slug, sessionPromise.then((s) => s?.userId ?? null)), sessionPromise])
+  return { list, signedIn: !!session }
 })
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -39,8 +34,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ListPage({ params, searchParams }: Props) {
   const { slug } = await params
   const { nieuw } = await searchParams
-  const { list, owner } = await load(slug)
+  const { list, signedIn } = await load(slug)
   if (!list) notFound()
+  // Signed in: add straight away. Not signed in on an open list: sign in first, /nieuw sends there.
+  const canAdd = list.canManage || list.open
+  const isMember = list.canManage && !list.isOwner
 
   const path = `/l/${list.slug}`
   const updated = timeAgo(list.updatedAt ?? list.createdAt)
@@ -52,7 +50,7 @@ export default async function ListPage({ params, searchParams }: Props) {
           <PartyPopper className="size-6 shrink-0 text-primary" />
           <div className="flex-1 text-sm">
             <p className="font-medium">Je lijst staat online.</p>
-            <p className="text-foreground/70">Deel de link, of zet hem op je profielpagina via Bewerk.</p>
+            <p className="text-foreground/70">Deel de link. Via Bewerk zet je hem op je profielpagina, nodig je mensen uit of vraag je om tips.</p>
           </div>
           <div className="flex gap-2">
             <LinkButton href={`${path}/bewerk`} variant="outline" size="sm">Bewerk</LinkButton>
@@ -64,10 +62,20 @@ export default async function ListPage({ params, searchParams }: Props) {
       <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <h1 className="page-title">{list.title}</h1>
-          {owner && (
-            <Link href={`/${owner.handle}`} className="mt-1 inline-block text-sm text-muted-foreground hover:text-primary hover:underline">
-              van {owner.display_name ?? owner.handle}
-            </Link>
+          {list.team.length > 0 && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              van{' '}
+              {list.team.map((m, i) => (
+                <span key={m.userId}>
+                  {i > 0 && (i === list.team.length - 1 ? ' en ' : ', ')}
+                  {m.handle ? (
+                    <Link href={`/${m.handle}`} className="hover:text-primary hover:underline">{m.name}</Link>
+                  ) : (
+                    m.name
+                  )}
+                </span>
+              ))}
+            </p>
           )}
           {list.description && <p className="page-subtitle max-w-2xl">{list.description}</p>}
           {list.sources.length > 0 && (
@@ -105,20 +113,30 @@ export default async function ListPage({ params, searchParams }: Props) {
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
-          {list.isOwner && (
-            <>
-              <LinkButton href={`/nieuw?naar=${list.slug}`}><Plus /> Toevoegen</LinkButton>
-              <LinkButton href={`${path}/bewerk`} variant="outline"><Pencil /> Bewerk</LinkButton>
-            </>
-          )}
+          {canAdd && <LinkButton href={`/nieuw?naar=${list.slug}`}><Plus /> Toevoegen</LinkButton>}
+          {list.isOwner && <LinkButton href={`${path}/bewerk`} variant="outline"><Pencil /> Bewerk</LinkButton>}
           <ShareButton path={path} title={list.title} variant="outline" />
+          {isMember && <LeaveButton slug={list.slug} />}
         </div>
       </header>
 
-      {list.entries.length === 0 && !list.isOwner ? (
+      {list.open && !list.canManage && (
+        <div className="mb-8 flex flex-col gap-3 rounded-xl border border-primary/20 bg-secondary p-4 sm:flex-row sm:items-center">
+          <Lightbulb className="size-6 shrink-0 text-primary" />
+          <div className="flex-1 text-sm">
+            <p className="font-medium">Tips welkom</p>
+            <p className="text-foreground/70">Iedereen mag boeken aan deze lijst toevoegen. Je naam staat erbij.</p>
+          </div>
+          <LinkButton href={`/nieuw?naar=${list.slug}`} size="sm">
+            <Plus /> {signedIn ? 'Voeg een boek toe' : 'Log in en voeg toe'}
+          </LinkButton>
+        </div>
+      )}
+
+      {list.entries.length === 0 && !(canAdd && signedIn) ? (
         <div className="card p-10 text-center text-muted-foreground">Deze lijst is nog leeg.</div>
       ) : (
-        <ListBooks slug={list.slug} entries={list.entries} isOwner={list.isOwner} />
+        <ListBooks slug={list.slug} entries={list.entries} canAdd={canAdd && signedIn} canManage={list.canManage} />
       )}
     </main>
   )

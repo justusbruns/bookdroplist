@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Globe, MapPin } from 'lucide-react'
+import { Globe, MapPin, Users } from 'lucide-react'
 import BookCover from '../BookCover'
 import type { ListSummary } from '@/lib/lists'
 import { bookCount } from '@/lib/text'
@@ -26,6 +26,11 @@ export default function ListCard({ list: l, mine = false }: { list: ListSummary;
           </span>
         )}
         {mine && l.isPublic && <Globe className="size-3" aria-label="Op je profielpagina" />}
+        {mine && l.shared && (
+          <span className="inline-flex items-center gap-1">
+            <Users className="size-3" /> Samen
+          </span>
+        )}
       </div>
       {l.updatedAt && <p className="mt-2 text-xs text-muted-foreground">Bijgewerkt {timeAgo(l.updatedAt)}</p>}
     </Link>

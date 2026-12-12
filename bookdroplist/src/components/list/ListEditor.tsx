@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { Trash2 } from 'lucide-react'
 import { Button, LinkButton } from '../ui/Button'
@@ -21,8 +21,13 @@ export interface EditorList {
   hasLocation: boolean
 }
 
-/** The owner's edit page: name, visibility, location and removing books. Adding happens on the list and with the camera. */
-export default function ListEditor({ list, entries: initial }: { list: EditorList; entries: EditorEntry[] }) {
+/** The owner's edit page: name, visibility, location, who keeps it and removing books. Adding happens on the list and with the camera. */
+export default function ListEditor({ list, entries: initial, children }: {
+  list: EditorList
+  entries: EditorEntry[]
+  /** More sections, after the location (who keeps the list) */
+  children?: ReactNode
+}) {
   const router = useRouter()
   const [entries, setEntries] = useState(initial)
   const [error, setError] = useState<string | null>(null)
@@ -61,6 +66,7 @@ export default function ListEditor({ list, entries: initial }: { list: EditorLis
         onError={setError}
         onNotice={setNotice}
       />
+      {children}
 
       <EntryList entries={entries} onRemove={removeEntry} />
 

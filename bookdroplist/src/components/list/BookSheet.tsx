@@ -12,8 +12,8 @@ import type { BookItem } from './ListBooks'
 import { api, errorText } from '@/lib/client'
 import { hostOf } from '@/lib/text'
 
-/** One book, larger; the owner can take it off the list */
-export default function BookSheet({ entry, isOwner, onClose }: { entry: BookItem; isOwner: boolean; onClose: () => void }) {
+/** One book, larger; who keeps the list, or added the book, can take it off */
+export default function BookSheet({ entry, canRemove, onClose }: { entry: BookItem; canRemove: boolean; onClose: () => void }) {
   const router = useRouter()
   const [removing, setRemoving] = useState<'ask' | 'busy' | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -79,7 +79,7 @@ export default function BookSheet({ entry, isOwner, onClose }: { entry: BookItem
 
       {error && <Alert className="mt-4">{error}</Alert>}
 
-      {isOwner && (
+      {canRemove && (
         <div className="mt-4 border-t pt-4">
           {removing ? (
             <div className="flex items-center gap-2">

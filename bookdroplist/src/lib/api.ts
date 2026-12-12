@@ -134,6 +134,34 @@ export async function ownList(slug: string) {
   return { client, session, listId: list.id }
 }
 
+export type ListRole = 'owner' | 'member' | 'guest'
+
+/**
+ * A list and what the signed-in user may do with it: the owner and members
+ * keep it, anyone may add books to an open one. RLS enforces the same.
+ */
+export async function listAccess(slug: string) {
+  const { client, session } = await authed()
+  const { data: list } = await client
+    .from('lists')
+    .select('id, user_id, edit_mode')
+    .eq('share_url', slug)
+    .maybeSingle<{ id: string; user_id: string | null; edit_mode: string }>()
+  if (!list) throw new HttpError(404, 'Lijst niet gevonden')
+  let role: ListRole = list.user_id === session.userId ? 'owner' : 'guest'
+  if (role === 'guest') {
+    const { data: member } = await client
+      .from('list_members')
+      .select('user_id')
+      .eq('list_id', list.id)
+      .eq('user_id', session.userId)
+      .maybeSingle()
+    if (member) role = 'member'
+  }
+  const open = list.edit_mode === 'anyone_with_link'
+  return { client, session, listId: list.id, role, canAdd: role !== 'guest' || open }
+}
+
 /** A new list owned by the signed-in user */
 export async function createList(
   client: SupabaseClient,
@@ -190,11 +218,6 @@ export async function addEntries(
     }
   }
   return { added: toAdd.length, already: books.length - toAdd.length }
-}
-
-/** Mark a list as just changed, for "Bijgewerkt ..." and the order of Mijn lijsten */
-export async function touchList(client: SupabaseClient, listId: string): Promise<void> {
-  await client.from('lists').update({ updated_at: new Date().toISOString() }).eq('id', listId)
 }
 
 /**

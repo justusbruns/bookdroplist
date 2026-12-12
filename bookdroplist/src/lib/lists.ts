@@ -16,6 +16,8 @@ export interface EntryView {
   /** When and by whom the book was put on this list */
   addedAt: string
   addedBy: { name: string; handle: string | null } | null
+  /** Added by whoever is looking: they can take it off again */
+  mine: boolean
   /** The web page it was found on (an article, a list), if any */
   source: { url: string; title: string | null } | null
 }
@@ -46,6 +48,19 @@ export interface ListView {
   updatedAt: string | null
   entries: EntryView[]
   isOwner: boolean
+  /** Owner or member: adds and takes off any book */
+  canManage: boolean
+  /** Anyone signed in may add books */
+  open: boolean
+  /** Owner first, then the members: for a public list, or for the people who keep it */
+  team: TeamMember[]
+}
+
+export interface TeamMember {
+  userId: string
+  name: string
+  handle: string | null
+  isOwner: boolean
 }
 
 export interface ListSummary {
@@ -58,11 +73,13 @@ export interface ListSummary {
   updatedAt: string | null
   bookCount: number
   covers: { title: string; coverUrl: string | null }[]
+  /** Kept together with its owner: I am a member */
+  shared: boolean
 }
 
 // Columns safe to send to any visitor
 const LIST_COLUMNS =
-  'id, share_url, name, description, user_id, location_kind, public_latitude, public_longitude, location_name, city, is_public, created_at, updated_at'
+  'id, share_url, name, description, user_id, location_kind, public_latitude, public_longitude, location_name, city, is_public, edit_mode, created_at, updated_at'
 
 type Db = SupabaseClient
 
@@ -78,6 +95,7 @@ interface ListRow {
   location_name: string | null
   city: string | null
   is_public: boolean | null
+  edit_mode: string
   created_at: string
   updated_at: string | null
 }
@@ -111,7 +129,7 @@ function cleanAuthor(author: string | null | undefined): string {
   return author.replace(/^Published by /, '')
 }
 
-function mapList(row: ListRow, userId: string | null): Omit<ListView, 'entries' | 'sources'> {
+function mapList(row: ListRow, userId: string | null): Omit<ListView, 'entries' | 'sources' | 'team' | 'canManage'> {
   return {
     id: row.id,
     slug: row.share_url,
@@ -126,6 +144,7 @@ function mapList(row: ListRow, userId: string | null): Omit<ListView, 'entries' 
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     isOwner: !!userId && row.user_id === userId,
+    open: row.edit_mode === 'anyone_with_link',
   }
 }
 
@@ -134,7 +153,7 @@ const ENTRY_COLUMNS =
 
 type Person = { name: string; handle: string | null }
 
-function mapEntries(rows: EntryRow[], people: Map<string, Person>): EntryView[] {
+function mapEntries(rows: EntryRow[], people: Map<string, Person>, userId: string | null): EntryView[] {
   return rows
     .sort((a, b) => a.position - b.position)
     .flatMap(({ book, ...e }) => {
@@ -151,6 +170,7 @@ function mapEntries(rows: EntryRow[], people: Map<string, Person>): EntryView[] 
         position: e.position,
         addedAt: e.created_at,
         addedBy: (e.added_by && people.get(e.added_by)) || null,
+        mine: !!userId && e.added_by === userId,
         source: e.source_url ? { url: e.source_url, title: e.source_title } : null,
       }]
     })
@@ -185,9 +205,23 @@ export async function getList(
   ])
   if (!row) return null
   const list = mapList(row, uid)
-  const people = await contributors(db, row.id, uid)
-  const entries = mapEntries(row.list_books ?? [], people)
-  return { ...list, entries, sources: sourcesOf(entries) }
+  const [people, team] = await Promise.all([contributors(db, row.id, uid), teamOf(db, row.id)])
+  const entries = mapEntries(row.list_books ?? [], people, uid)
+  const canManage = list.isOwner || (!!uid && team.some((m) => m.userId === uid))
+  return { ...list, entries, sources: sourcesOf(entries), team, canManage }
+}
+
+/** The owner and members of a list, by name */
+export async function teamOf(db: Db, listId: string): Promise<TeamMember[]> {
+  const { data, error } = await db.rpc('list_team', { p_list_id: listId })
+  if (error) console.error('list_team failed', error)
+  const rows = (data ?? []) as { user_id: string; handle: string | null; display_name: string | null; is_owner: boolean }[]
+  return rows.map((r) => ({
+    userId: r.user_id,
+    name: r.display_name || r.handle || 'Iemand',
+    handle: r.handle,
+    isOwner: r.is_owner,
+  }))
 }
 
 /**
@@ -221,10 +255,15 @@ function sourcesOf(entries: EntryView[]): ListSource[] {
 
 export async function getMyLists(db: Db, userId: string, { publicOnly = false } = {}): Promise<ListSummary[]> {
   // Lists, book counts and up to four covers each, in one round trip
+  // Lists I keep with others count as mine, except on my public page
+  const { data: memberOf } = publicOnly
+    ? { data: [] }
+    : await db.from('list_members').select('list_id').eq('user_id', userId).returns<{ list_id: string }[]>()
+  const shared = (memberOf ?? []).map((m) => m.list_id).filter((id) => /^[0-9a-f-]{36}$/.test(id))
   let query = db
     .from('lists')
     .select(`${LIST_COLUMNS}, list_books(count), covers:list_books(position, book:books(title, cover_url))`)
-    .eq('user_id', userId)
+  query = shared.length ? query.or(`user_id.eq.${userId},id.in.(${shared.join(',')})`) : query.eq('user_id', userId)
   if (publicOnly) query = query.eq('is_public', true)
   const { data: rows } = await query
     .order('updated_at', { ascending: false, nullsFirst: false })
@@ -249,6 +288,7 @@ export async function getMyLists(db: Db, userId: string, { publicOnly = false } 
       updatedAt,
       bookCount: r.list_books?.[0]?.count ?? 0,
       covers: (r.covers ?? []).flatMap((c) => (c.book ? [{ title: c.book.title, coverUrl: c.book.cover_url }] : [])),
+      shared: r.user_id !== userId,
     }
   })
 }

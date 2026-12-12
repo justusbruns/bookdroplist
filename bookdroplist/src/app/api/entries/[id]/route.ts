@@ -3,7 +3,7 @@ import { authed, handle, HttpError } from '@/lib/api'
 
 type Ctx = { params: Promise<{ id: string }> }
 
-// Take a book off a list. RLS limits this to the list's owner.
+// Take a book off a list. RLS allows its owner and members, and whoever added the book.
 export const DELETE = handle(async (_request: NextRequest, { params }: Ctx) => {
   const { id } = await params
   const { client } = await authed()
