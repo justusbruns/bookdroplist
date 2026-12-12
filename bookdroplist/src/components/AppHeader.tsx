@@ -8,7 +8,7 @@ import Logo from './Logo'
 export default function AppHeader({ signedIn }: { signedIn: boolean }) {
   return (
     <>
-      <header className="relative z-30 border-b border-border bg-card/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-border bg-card/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 md:h-16 md:px-6">
           <Link
             href="/"
