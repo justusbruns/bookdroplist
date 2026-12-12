@@ -234,11 +234,19 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
     return (
       <div className="mx-auto max-w-xl text-center">
         {shared}
-        <h1 className="page-title">Fotografeer je boekenplank</h1>
+        <h1 className="page-title">{target ? 'Boeken toevoegen' : 'Fotografeer je boekenplank'}</h1>
         <p className="page-subtitle mx-auto max-w-md">
           Wij lezen de ruggen, jij vinkt aan wat klopt. Houd je een boek met de achterkant voor de camera, dan pakt hij de barcode vanzelf.
         </p>
-        <div className="mt-8 flex flex-col gap-3">
+        {lists.length > 0 && (
+          <TargetPicker
+            lists={lists}
+            value={target}
+            onChange={setTarget}
+            className="relative mx-auto mt-6 flex h-11 w-fit max-w-full items-center rounded-full border bg-card px-4 text-sm"
+          />
+        )}
+        <div className="mt-6 flex flex-col gap-3">
           <Button size="xl" onClick={() => setScanning(true)} className="w-full">
             <Camera /> Camera
           </Button>

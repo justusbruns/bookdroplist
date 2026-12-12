@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { cache } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { MapPin, Pencil, PartyPopper } from 'lucide-react'
+import { Camera, MapPin, Pencil, PartyPopper } from 'lucide-react'
 import { db } from '@/lib/api'
 import { getSession } from '@/lib/session'
 import { describeList, getList } from '@/lib/lists'
@@ -81,11 +81,14 @@ export default async function ListPage({ params, searchParams }: Props) {
             {updated && <span>Bijgewerkt {updated}</span>}
           </div>
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           {list.isOwner && (
-            <LinkButton href={`${path}/bewerk`} variant="outline"><Pencil /> Bewerk</LinkButton>
+            <>
+              <LinkButton href={`/nieuw?camera=1&naar=${list.slug}`}><Camera /> Toevoegen</LinkButton>
+              <LinkButton href={`${path}/bewerk`} variant="outline"><Pencil /> Bewerk</LinkButton>
+            </>
           )}
-          <ShareButton path={path} title={list.title} variant={list.isOwner ? 'default' : 'outline'} />
+          <ShareButton path={path} title={list.title} variant="outline" />
         </div>
       </header>
 
