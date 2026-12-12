@@ -48,11 +48,16 @@ export async function recognizePhotos(
  * to a checklist. The same events as a photo, after a 'source' event with a
  * name for the list.
  */
-export async function importLink(input: string, onEvent?: (event: RecognizeEvent) => void): Promise<RecognizedBook[]> {
+export async function importLink(
+  input: string,
+  onEvent?: (event: RecognizeEvent) => void,
+  { titles = false }: { titles?: boolean } = {},
+): Promise<RecognizedBook[]> {
   const res = await fetch('/api/import', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ input }),
+    // titles: one per line, looked up as typed
+    body: JSON.stringify({ input, titles }),
   })
   return readEvents(res, 'Deze link lezen lukte niet', onEvent)
 }

@@ -10,7 +10,7 @@ import { setPendingPhotos } from '@/lib/pendingPhotos'
 
 /**
  * Mobile menu: a floating pill within thumb reach, as in Chef Amai: library
- * (my lists and Ontdekken) · plus · profile, or sign in for visitors. The plus fans out the four ways to add
+ * (my lists and Ontdekken) · plus · profile, or sign in for visitors. The plus fans out the five ways to add
  * books; on a list page they add to that list. Icons only; labels as aria-label.
  */
 export default function MobileTabBar({ email }: { email: string | null }) {

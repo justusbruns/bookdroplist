@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowLeft, Check, ChevronDown, Loader2, PenLine } from 'lucide-react'
+import { ArrowLeft, Check, ChevronDown, Loader2 } from 'lucide-react'
 import CameraScanner, { type ScanResult } from './CameraScanner'
 import LinkSheet from './LinkSheet'
+import TypeSheet from './TypeSheet'
 import { ADD_WAYS, type AddWay } from './addOptions'
 import Checklist, { type ChecklistItem } from './Checklist'
 import ReplaceBook from './ReplaceBook'
@@ -76,14 +77,16 @@ function TargetPicker({
 }
 
 /** Short names for the four ways, under the checklist */
-const SHORT: Record<AddWay, string> = { shelf: 'Plank', codes: 'Barcode', link: 'Link', photo: "Foto's" }
+const BUSY = { photo: 'Ruggen lezen…', link: 'Pagina lezen…', titles: 'Titels opzoeken…' } as const
+
+const SHORT: Record<AddWay, string> = { shelf: 'Plank', codes: 'Barcode', type: 'Typen', link: 'Link', photo: "Foto's" }
 
 /**
- * Adding books, four ways: a photo of a shelf or stack (the camera, which also
- * catches barcodes), barcodes and QR codes, a link or pasted text, a saved
+ * Adding books, five ways: a photo of a shelf or stack (the camera, which also
+ * catches barcodes), barcodes and QR codes, typed titles, a link or pasted text, a saved
  * photo. All end on one checklist, then a new list or one of mine.
  *
- * ?via=shelf|codes|link|photo opens a way at once (the plus menu); ?naar=<slug>
+ * ?via=shelf|codes|type|link|photo opens a way at once (the plus menu); ?naar=<slug>
  * picks the list; ?url= / ?text= (sharing to the installed app) reads a link.
  */
 export default function ScanFlow({ lists }: { lists: TargetList[] }) {
@@ -103,10 +106,11 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
   const [preview, setPreview] = useState<string | null>(null)
   const [camera, setCamera] = useState<'shelf' | 'codes' | null>(null)
   const [linkOpen, setLinkOpen] = useState(false)
+  const [typeOpen, setTypeOpen] = useState(false)
   const [unknownIsbns, setUnknownIsbns] = useState<string[]>([])
   const [editing, setEditing] = useState<string | null>(null)
   // What is being read right now: a photo or a link
-  const [busy, setBusy] = useState<'photo' | 'link' | null>(null)
+  const [busy, setBusy] = useState<'photo' | 'link' | 'titles' | null>(null)
 
   // A scanned ISBN: look it up and put it ticked on the checklist
   const onCode = useCallback(async (isbn: string): Promise<ScanResult> => {
@@ -121,7 +125,7 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
 
   // Photos and links alike: the checklist appears as soon as the books are read, matches fill it in
   const run = useCallback(
-    async (what: 'photo' | 'link', go: (onEvent: (event: RecognizeEvent) => void) => Promise<unknown>): Promise<number | null> => {
+    async (what: 'photo' | 'link' | 'titles', go: (onEvent: (event: RecognizeEvent) => void) => Promise<unknown>): Promise<number | null> => {
       let count = 0
       // The page this link led to: each book read from it keeps it
       let source: ChecklistItem['source']
@@ -178,6 +182,15 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
     [run],
   )
 
+  const readTitles = useCallback(
+    (text: string) => {
+      setTypeOpen(false)
+      setPreview(null)
+      return run('titles', (onEvent) => importLink(text, onEvent, { titles: true }))
+    },
+    [run],
+  )
+
   // Opened from the plus menu (?via=…) or by sharing to the app (?url=, ?text=): act once, then tidy the address
   const asked = params.get('via') ?? params.get('camera') ?? (params.get('url') || params.get('text') ? 'share' : null)
   const [handled, setHandled] = useState<string | null>(null)
@@ -187,6 +200,7 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
     if (asked === 'shelf' || asked === '1') setCamera('shelf')
     if (asked === 'codes') setCamera('codes')
     if (asked === 'link') setLinkOpen(true)
+    if (asked === 'type') setTypeOpen(true)
   }
   useEffect(() => {
     if (!asked) return
@@ -204,6 +218,7 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
     setError(null)
     if (way === 'shelf' || way === 'codes') setCamera(way)
     else if (way === 'link') setLinkOpen(true)
+    else if (way === 'type') setTypeOpen(true)
     else libraryInput.current?.click()
   }
 
@@ -288,6 +303,7 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
         />
       )}
       {linkOpen && <LinkSheet onRead={readLink} onClose={() => setLinkOpen(false)} />}
+      {typeOpen && <TypeSheet onPick={addManual} onTitles={readTitles} onClose={() => setTypeOpen(false)} />}
       {editItem && (
         <ReplaceBook
           item={editItem}
@@ -340,11 +356,6 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
             </li>
           ))}
         </ul>
-        <div className="mt-4 text-center">
-          <button type="button" onClick={() => setStep('review')} className="h-11 text-sm text-muted-foreground hover:text-foreground">
-            <PenLine className="mr-1 inline size-3.5" /> Of typ titels zelf in
-          </button>
-        </div>
         {error && <Alert className="mt-4">{error}</Alert>}
         <p className="mt-8 text-center text-xs text-muted-foreground">Foto&apos;s en teksten worden alleen gelezen, nooit bewaard.</p>
       </div>
@@ -355,16 +366,18 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
     return (
       <div className="mx-auto max-w-md text-center">
         {shared}
-        {preview && busy !== 'link' && (
+        {preview && busy === 'photo' && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={preview} alt="" className="mx-auto mb-6 max-h-64 rounded-lg object-cover opacity-70 shadow-md" />
         )}
         <Loader2 className="mx-auto size-8 animate-spin text-primary" />
-        <p className="mt-4 font-medium">{busy === 'link' ? 'Pagina lezen…' : 'Ruggen lezen…'}</p>
+        <p className="mt-4 font-medium">{BUSY[busy ?? 'photo']}</p>
         <p className="mt-1 text-sm text-muted-foreground">
           {busy === 'link'
             ? 'We halen de boeken uit de tekst. Bij een lang artikel duurt dat even.'
-            : 'Meestal binnen 10 seconden. Je kunt het lijstje alvast nakijken terwijl we de omslagen zoeken.'}
+            : busy === 'titles'
+              ? 'We zoeken elke titel op, met omslag.'
+              : 'Meestal binnen 10 seconden. Je kunt het lijstje alvast nakijken terwijl we de omslagen zoeken.'}
         </p>
       </div>
     )
@@ -412,11 +425,11 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
 
       {busy && (
         <p className="mt-3 flex items-center gap-2 rounded-md bg-muted px-3 py-3 text-sm">
-          <Loader2 className="size-4 animate-spin text-primary" /> {busy === 'link' ? 'Pagina lezen…' : 'Nieuwe foto lezen…'}
+          <Loader2 className="size-4 animate-spin text-primary" /> {busy === 'photo' ? 'Nieuwe foto lezen…' : BUSY[busy]}
         </p>
       )}
 
-      <div className="mt-4 grid grid-cols-4 gap-2" role="group" aria-label="Meer boeken toevoegen">
+      <div className="mt-4 grid grid-cols-5 gap-2" role="group" aria-label="Meer boeken toevoegen">
         {ADD_WAYS.map(({ way, icon: Icon, label }) => (
           <button
             key={way}

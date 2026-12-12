@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { body, handle, HttpError } from '@/lib/api'
 import { getSession } from '@/lib/session'
-import { asUrl, fromText, fromUrl, ImportError, type Source } from '@/lib/importer'
+import { asUrl, fromText, fromTitles, fromUrl, ImportError, type Source } from '@/lib/importer'
 import { matchRead, unmatched } from '@/lib/recognize'
 import { lookupIsbn } from '@/lib/works'
 import { mapLimit } from '@/lib/async'
@@ -27,19 +27,20 @@ function linkIn(input: string): URL | null {
   return rest.length < 200 ? asUrl(urls[0].replace(/[),.;!?]+$/, '')) : null
 }
 
-// A link or pasted text in, checklist out: the same stream of JSON lines as a
+// A link, pasted text or typed titles in, checklist out: the same stream of JSON lines as a
 // photo, after a first line with a name for the list. Books found by ISBN
 // arrive already matched; the rest is matched one by one.
 export const POST = handle(async (request: NextRequest) => {
   if (!(await getSession())) throw new HttpError(401, 'Log eerst in')
-  const { input } = await body(request)
+  const { input, titles } = await body(request)
   if (typeof input !== 'string' || !input.trim()) throw new HttpError(400, 'Plak een link of een stukje tekst')
   if (input.length > MAX_INPUT) throw new HttpError(400, 'Dat is te veel tekst. Plak een deel, of de link.')
 
-  const url = linkIn(input)
+  // Typed titles, one per line: looked up as they are
+  const url = titles === true ? null : linkIn(input)
   let source: Source
   try {
-    source = url ? await fromUrl(url) : await fromText(input)
+    source = titles === true ? fromTitles(input) : url ? await fromUrl(url) : await fromText(input)
   } catch (error) {
     if (error instanceof ImportError) throw new HttpError(422, error.message)
     console.error('Import failed:', error)
