@@ -52,7 +52,7 @@ export default function NameForm({ initial }: { initial: string | null }) {
         </Button>
       </div>
       <p className="mt-1.5 text-xs text-muted-foreground">
-        Zien anderen als je om een boek vraagt. Je e-mailadres zien ze ook, zodat ze je kunnen antwoorden.
+        Staat bij je lijsten en op je profielpagina. Je e-mailadres blijft verborgen.
       </p>
       {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
     </form>

@@ -3,12 +3,11 @@ import { Camera, ListChecks, Share2 } from 'lucide-react'
 import { getSession } from '@/lib/session'
 import MyLists from '@/components/lists/MyLists'
 import LoginForm from '@/components/LoginForm'
-import { LinkButton } from '@/components/ui/Button'
 
 const STEPS = [
   { icon: Camera, title: 'Foto', text: 'Fotografeer een plank of een stapel boeken.' },
   { icon: ListChecks, title: 'Vink aan', text: 'Wij herkennen de titels, jij kiest wat klopt.' },
-  { icon: Share2, title: 'Deel', text: 'Uitlenen, verkopen of weggeven: deel één link.' },
+  { icon: Share2, title: 'Deel', text: 'Stuur de link, of zet de lijst op je eigen pagina.' },
 ]
 
 export default async function Home() {
@@ -24,16 +23,13 @@ export default async function Home() {
           Van boekenplank naar deelbare lijst
         </h1>
         <p className="mx-auto mt-4 max-w-lg text-lg text-muted-foreground">
-          Eén foto van je kast, en je buren zien wat ze bij jou kunnen lenen, kopen of meenemen.
+          Eén foto van je kast en je hebt een lijst van je boeken. Deel hem met wie je wilt.
         </p>
         <div className="mx-auto mt-8 max-w-md rounded-xl border bg-card p-5 text-left shadow-sm">
           <p className="mb-3 text-sm font-medium">Begin met je e-mailadres</p>
           <LoginForm />
           <p className="mt-3 text-xs text-muted-foreground">Geen wachtwoord: je krijgt een link per mail.</p>
         </div>
-        <LinkButton href="/zoek" variant="link" className="mt-4">
-          Of kijk eerst welke boeken er in de buurt zijn
-        </LinkButton>
       </section>
 
       <section className="mx-auto mt-16 grid max-w-3xl gap-4 sm:grid-cols-3">

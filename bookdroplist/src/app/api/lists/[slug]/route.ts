@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { body as readBody, editableList, handle, HttpError, parseStatus } from '@/lib/api'
+import { body as readBody, handle, HttpError, ownList } from '@/lib/api'
 import { placeName, roundPrivate } from '@/lib/geo'
 
 type Ctx = { params: Promise<{ slug: string }> }
 
-const ownList = (slug: string) => editableList(slug, { ownerOnly: true })
-
-// Title, description, default status, edit mode, location
+// Title, description, public or not, location
 export const PATCH = handle(async (request: NextRequest, { params }: Ctx) => {
   const { slug } = await params
   const { client, listId } = await ownList(slug)
@@ -20,12 +18,6 @@ export const PATCH = handle(async (request: NextRequest, { params }: Ctx) => {
   }
   if (typeof body.description === 'string' || body.description === null) {
     update.description = body.description ? String(body.description).trim().slice(0, 1000) : null
-  }
-  const status = parseStatus(body.defaultStatus)
-  if (status) update.default_status = status
-  if (body.editMode !== undefined) {
-    if (body.editMode !== 'owner' && body.editMode !== 'anyone_with_link') throw new HttpError(400, 'Onbekende bewerkmodus')
-    update.edit_mode = body.editMode
   }
 
   if (typeof body.isPublic === 'boolean') update.is_public = body.isPublic

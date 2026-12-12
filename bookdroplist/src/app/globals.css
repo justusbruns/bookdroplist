@@ -7,7 +7,7 @@
  * Leesplank design system: the single source of truth for styling, in the
  * style of Chef Amai with the blue of the logo as accent.
  * - Colors are HSL tokens below, exposed to Tailwind in @theme (bg-primary,
- *   text-muted-foreground, bg-status-lend, ...). Prefer these over raw palette
+ *   text-muted-foreground, ...). Prefer these over raw palette
  *   classes such as text-blue-600 or bg-gray-50.
  * - Layout primitives (.page-main, .page-title, ...) live in @layer components.
  * - The 3D book covers (.realistic-book-cover) are at the bottom.
@@ -44,12 +44,6 @@
   --success: 152 61% 30%;
   --warning: 38 92% 45%;
 
-  /* Book statuses: heb ik / te leen / te koop / weg te geven / gezocht */
-  --status-have: 215 16% 47%;
-  --status-lend: 221 97% 53%;
-  --status-sell: 32 95% 44%;
-  --status-give: 152 61% 34%;
-  --status-want: 271 70% 52%;
 
   --radius: 0.5rem;
 }
@@ -86,11 +80,6 @@
   --success: 152 55% 45%;
   --warning: 38 92% 55%;
 
-  --status-have: 215 20.2% 65.1%;
-  --status-lend: 217.2 91.2% 65%;
-  --status-sell: 32 95% 60%;
-  --status-give: 152 55% 50%;
-  --status-want: 271 80% 72%;
 }
 
 @theme inline {
@@ -114,11 +103,6 @@
   --color-ring: hsl(var(--ring));
   --color-success: hsl(var(--success));
   --color-warning: hsl(var(--warning));
-  --color-status-have: hsl(var(--status-have));
-  --color-status-lend: hsl(var(--status-lend));
-  --color-status-sell: hsl(var(--status-sell));
-  --color-status-give: hsl(var(--status-give));
-  --color-status-want: hsl(var(--status-want));
 
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
@@ -191,6 +175,18 @@
 
   .input {
     @apply h-11 w-full rounded-md border border-input bg-background px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30;
+  }
+
+  /* Selects: our own chevron with room to breathe (iOS draws its own tight to the edge) */
+  select.input {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 2.5rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem;
+    text-overflow: ellipsis;
   }
 
   /* Book grid: 2 on phones, more on wider screens */
@@ -306,25 +302,4 @@
 .add-book-card:focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 4px;
-}
-
-/* The OpenStreetMap tiles in dark mode: inverted, with the colours turned back */
-.dark .leaflet-tile-pane {
-  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
-}
-.dark .leaflet-container {
-  background: hsl(var(--muted));
-}
-.dark .leaflet-popup-content-wrapper,
-.dark .leaflet-popup-tip {
-  background: hsl(var(--card));
-  color: hsl(var(--card-foreground));
-}
-.dark .leaflet-control-attribution {
-  background: hsl(var(--card) / 0.8) !important;
-  color: hsl(var(--muted-foreground));
-}
-.dark .leaflet-control-attribution a,
-.dark .leaflet-popup-content a {
-  color: hsl(var(--primary));
 }

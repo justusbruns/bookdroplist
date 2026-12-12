@@ -9,11 +9,9 @@ import ReplaceBook from './ReplaceBook'
 import { Button } from '../ui/Button'
 import Alert from '../ui/Alert'
 import BookSearch from '../BookSearch'
-import StatusPicker from '../StatusPicker'
 import { api, CONFIDENT, errorText, findIsbn, recognizePhotos } from '@/lib/client'
 import { onPendingPhotos, takePendingPhotos } from '@/lib/pendingPhotos'
 import { bookCount } from '@/lib/text'
-import type { Status } from '@/lib/status'
 import type { RecognizedBook, WorkCandidate } from '@/lib/types'
 
 type Step = 'pick' | 'reading' | 'review' | 'saving'
@@ -38,7 +36,7 @@ function applyMatch(prev: ChecklistItem[], book: RecognizedBook): ChecklistItem[
 }
 
 /**
- * New list: photo (or barcodes, or typing) → checklist → status and name → list.
+ * New list: photo (or barcodes, or typing) → checklist → name → list.
  */
 export default function ScanFlow() {
   const router = useRouter()
@@ -46,7 +44,6 @@ export default function ScanFlow() {
   const libraryInput = useRef<HTMLInputElement>(null)
   const [step, setStep] = useState<Step>('pick')
   const [items, setItems] = useState<ChecklistItem[]>([])
-  const [status, setStatus] = useState<Status>('have')
   const [title, setTitle] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
@@ -131,7 +128,6 @@ export default function ScanFlow() {
         method: 'POST',
         body: {
           title: title.trim() || undefined,
-          defaultStatus: status,
           books: books.map(({ workId, title, author, coverUrl, year, isbn }) => ({ workId, title, author, coverUrl, year, isbn })),
         },
       })
@@ -276,12 +272,6 @@ export default function ScanFlow() {
       </div>
 
       <section className="mt-8">
-        <h2 className="section-title">Wat wil je met deze boeken?</h2>
-        <p className="mb-3 text-sm text-muted-foreground">Dit geldt voor de hele lijst. Per boek kun je het later nog aanpassen.</p>
-        <StatusPicker value={status} onChange={setStatus} />
-      </section>
-
-      <section className="mt-6">
         <label htmlFor="list-title" className="section-title block">Naam van de lijst</label>
         <input id="list-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Mijn boeken" className="input mt-2" maxLength={120} />
       </section>

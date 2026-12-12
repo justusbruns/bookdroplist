@@ -67,8 +67,8 @@ export default function LocationSection({
       </div>
       <p className="mt-2 text-sm text-muted-foreground">
         {kind === 'private'
-          ? 'We tonen alleen je buurt, afgerond op ongeveer 500 meter. Je adres blijft geheim.'
-          : 'Een minibieb of boekenkast: de precieze plek is zichtbaar op de kaart.'}
+          ? 'We tonen alleen ongeveer waar, afgerond op zo’n 500 meter. Je adres blijft geheim.'
+          : 'Een minibieb of boekenkast: de precieze plek is zichtbaar.'}
       </p>
       {isSet && (
         <p className="mt-3 flex items-center gap-2 text-sm">

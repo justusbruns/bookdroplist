@@ -3,10 +3,8 @@ import { NextResponse, after } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createSupabaseServerClient } from './supabase'
 import { getSession, type SessionData } from './session'
-import { isStatus, type Status } from './status'
 import { enrichWorks } from './enrich'
 import { newSlug } from './lists'
-import type { AutoKind } from './types'
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -113,36 +111,23 @@ export async function upsertWorks(client: SupabaseClient, books: IncomingBook[])
   return found
 }
 
-export function parseStatus(value: unknown): Status | undefined {
-  if (value === undefined) return undefined
-  if (!isStatus(value)) throw new HttpError(400, 'Onbekende status')
-  return value
-}
-
-/**
- * A list someone wants to change, looked up by slug. Adding books is open to
- * anyone signed in when the list is anyone_with_link; everything else is for
- * the owner. RLS enforces the same in the database.
- */
-export async function editableList(slug: string, { ownerOnly }: { ownerOnly: boolean }) {
+/** A list of the signed-in user, looked up by slug. RLS enforces the same in the database. */
+export async function ownList(slug: string) {
   const { client, session } = await authed()
   const { data: list } = await client
     .from('lists')
-    .select('id, user_id, edit_mode')
+    .select('id, user_id')
     .eq('share_url', slug)
-    .maybeSingle<{ id: string; user_id: string | null; edit_mode: string }>()
+    .maybeSingle<{ id: string; user_id: string | null }>()
   if (!list) throw new HttpError(404, 'Lijst niet gevonden')
-  const isOwner = list.user_id === session.userId
-  if (!isOwner && (ownerOnly || list.edit_mode !== 'anyone_with_link')) {
-    throw new HttpError(403, ownerOnly ? 'Alleen de eigenaar kan dit aanpassen' : 'Alleen de eigenaar kan boeken toevoegen')
-  }
-  return { client, session, listId: list.id, isOwner }
+  if (list.user_id !== session.userId) throw new HttpError(403, 'Alleen de eigenaar kan deze lijst aanpassen')
+  return { client, session, listId: list.id }
 }
 
 /** A new list owned by the signed-in user */
 export async function createList(
   client: SupabaseClient,
-  fields: { userId: string; name: string; defaultStatus: Status; autoKind?: AutoKind },
+  fields: { userId: string; name: string },
 ): Promise<{ id: string; slug: string }> {
   const slug = newSlug()
   const { data, error } = await client
@@ -151,8 +136,6 @@ export async function createList(
       share_url: slug,
       name: fields.name,
       user_id: fields.userId,
-      default_status: fields.defaultStatus,
-      auto_kind: fields.autoKind ?? null,
     })
     .select('id')
     .single<{ id: string }>()
@@ -165,20 +148,19 @@ export async function createList(
 
 /**
  * Put saved books on a list, after the books already there. A book that is
- * already on it is marked as seen again (last_seen_at) instead of added twice.
+ * already on it is not added twice.
  */
 export async function addEntries(
   client: SupabaseClient,
   listId: string,
   books: SavedBook[],
   userId: string,
-): Promise<{ added: number; seenAgain: number }> {
+): Promise<{ added: number; already: number }> {
   const { data: existing } = await client.from('list_books').select('book_id, position').eq('list_id', listId)
   const present = new Set((existing ?? []).map((e) => e.book_id as string))
   let position = Math.max(-1, ...(existing ?? []).map((e) => e.position as number)) + 1
 
   const toAdd = books.filter((b) => !present.has(b.bookId))
-  const seenAgain = books.filter((b) => present.has(b.bookId)).map((b) => b.bookId)
 
   if (toAdd.length) {
     const { error } = await client.from('list_books').insert(
@@ -189,14 +171,7 @@ export async function addEntries(
       throw new HttpError(500, 'Toevoegen lukte niet')
     }
   }
-  if (seenAgain.length) {
-    await client
-      .from('list_books')
-      .update({ last_seen_at: new Date().toISOString() })
-      .eq('list_id', listId)
-      .in('book_id', seenAgain)
-  }
-  return { added: toAdd.length, seenAgain: seenAgain.length }
+  return { added: toAdd.length, already: books.length - toAdd.length }
 }
 
 /** Mark a list as just changed, for "Bijgewerkt ..." and the order of Mijn lijsten */
