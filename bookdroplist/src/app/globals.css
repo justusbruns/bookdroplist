@@ -319,7 +319,20 @@
 .catch-in {
   animation: catch-in 0.25s ease-out;
 }
+/* The plus menu: the backdrop fades in, the options rise one after another */
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+.add-menu-backdrop {
+  animation: fade-in 0.15s ease-out;
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(0.75rem) scale(0.95); }
+}
+.add-menu-item {
+  animation: rise-in 0.2s ease-out backwards;
+}
 @media (prefers-reduced-motion: reduce) {
-  .camera-flash, .catch-in { animation: none; }
+  .camera-flash, .catch-in, .add-menu-backdrop, .add-menu-item { animation: none; }
   .camera-flash { opacity: 0; }
 }

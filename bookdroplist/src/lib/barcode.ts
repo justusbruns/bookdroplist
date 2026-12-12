@@ -1,7 +1,7 @@
-// Browser only: reading EAN-13 barcodes from the camera
+// Browser only: reading EAN-13 barcodes (and QR codes) from the camera
 
 interface Detector {
-  detect(source: HTMLVideoElement | HTMLCanvasElement): Promise<{ rawValue: string }[]>
+  detect(source: HTMLVideoElement | HTMLCanvasElement): Promise<{ rawValue: string; format?: string }[]>
 }
 
 /**
@@ -9,11 +9,12 @@ interface Detector {
  * Android), otherwise ZXing compiled to WebAssembly (iPhone, Firefox). The
  * .wasm is served from this site (copied at build time), not from a CDN.
  */
-export async function createDetector(): Promise<Detector> {
+export async function createDetector(formats: string[] = ['ean_13']): Promise<Detector> {
   const Native = (globalThis as { BarcodeDetector?: { new (o: { formats: string[] }): Detector; getSupportedFormats(): Promise<string[]> } }).BarcodeDetector
   if (Native) {
     try {
-      if ((await Native.getSupportedFormats()).includes('ean_13')) return new Native({ formats: ['ean_13'] })
+      const supported = await Native.getSupportedFormats()
+      if (formats.every((f) => supported.includes(f))) return new Native({ formats })
     } catch {
       /* fall through to ZXing */
     }
@@ -25,5 +26,5 @@ export async function createDetector(): Promise<Detector> {
     },
     fireImmediately: true,
   })
-  return new BarcodeDetector({ formats: ['ean_13'] })
+  return new BarcodeDetector({ formats: formats as ('ean_13' | 'qr_code')[] })
 }

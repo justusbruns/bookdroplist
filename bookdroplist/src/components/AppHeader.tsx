@@ -41,7 +41,7 @@ export default function AppHeader({ email }: { email: string | null }) {
               </LinkButton>
             )}
             <LinkButton href="/nieuw" className="ml-2">
-              <Plus /> Nieuwe lijst
+              <Plus /> Boeken toevoegen
             </LinkButton>
           </nav>
         </div>

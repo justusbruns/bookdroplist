@@ -1,27 +1,59 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import { Camera, User, Library, LogIn } from 'lucide-react'
+import { usePathname, useRouter } from 'next/navigation'
+import { Library, LogIn, Plus, User } from 'lucide-react'
 import { cn } from '@/lib/cn'
+import { ADD_WAYS, type AddWay } from './flow/addOptions'
+import { setPendingPhotos } from '@/lib/pendingPhotos'
 
 /**
- * Mobile menu: a floating pill within thumb reach. Profile · camera (filled;
- * opens the camera at once, on a list page aimed at that list) · my lists,
- * or for visitors camera · sign in.
- * Icons only; labels as aria-label.
+ * Mobile menu: a floating pill within thumb reach. Profile · plus · my lists,
+ * or for visitors plus · sign in. The plus fans out the four ways to add
+ * books; on a list page they add to that list. Icons only; labels as aria-label.
  */
 export default function MobileTabBar({ email }: { email: string | null }) {
   const signedIn = !!email
+  const router = useRouter()
   const pathname = usePathname()
-  const onList = pathname.match(/^\/l\/([^/]+)/)?.[1]
-  const cameraHref = `/nieuw?camera=1${onList ? `&naar=${onList}` : ''}`
+  const onList = pathname.match(/^\/l\/([^/]+)/)?.[1] ?? null
+  const photoInput = useRef<HTMLInputElement>(null)
+  const tap = useRef(0)
+  const [open, setOpen] = useState(false)
+
+  // A new page closes the menu
+  const [seenPath, setSeenPath] = useState(pathname)
+  if (pathname !== seenPath) {
+    setSeenPath(pathname)
+    setOpen(false)
+  }
 
   useEffect(() => {
     document.body.classList.add('has-tab-bar')
     return () => document.body.classList.remove('has-tab-bar')
   }, [])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open])
+
+  /** /nieuw for one way; the t= makes the same choice twice in a row count again */
+  function go(way: AddWay) {
+    const q = new URLSearchParams({ via: way, t: String(++tap.current) })
+    if (onList) q.set('naar', onList)
+    setOpen(false)
+    router.push(`/nieuw?${q}`)
+  }
+
+  function choose(way: AddWay) {
+    // The photo picker must open within the tap itself, before the page changes
+    if (way === 'photo') photoInput.current?.click()
+    else go(way)
+  }
 
   const item = (active: boolean) =>
     cn(
@@ -29,32 +61,83 @@ export default function MobileTabBar({ email }: { email: string | null }) {
       active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
     )
 
-  const camera =
-    'grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-md transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
-
   return (
-    <nav
-      aria-label="Menu"
-      className="fixed left-1/2 z-40 flex -translate-x-1/2 items-center gap-6 rounded-full border border-border bg-card/90 px-6 py-1 shadow-lg backdrop-blur-md md:hidden"
-      style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
-    >
-      {email && (
-        <Link href="/profiel" className={item(pathname.startsWith('/profiel'))} aria-label="Profiel" title="Profiel">
-          <User className="h-6 w-6" strokeWidth={1.6} />
-        </Link>
+    <>
+      {open && (
+        <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal aria-label="Boeken toevoegen">
+          <button
+            type="button"
+            aria-label="Sluiten"
+            onClick={() => setOpen(false)}
+            className="add-menu-backdrop absolute inset-0 bg-background/75 backdrop-blur-sm"
+          />
+          <ul
+            className="absolute inset-x-0 flex flex-col-reverse items-center gap-2.5 px-6"
+            style={{ bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) + 4.25rem)' }}
+          >
+            {ADD_WAYS.map(({ way, icon: Icon, label }, i) => (
+              <li key={way} className="add-menu-item" style={{ animationDelay: `${i * 35}ms` }}>
+                <button
+                  type="button"
+                  onClick={() => choose(way)}
+                  className="flex h-12 w-64 items-center gap-3 rounded-full border border-border bg-card py-1 pl-1.5 pr-5 text-sm font-medium shadow-lg transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="grid size-9 place-items-center rounded-full bg-primary/10 text-primary">
+                    <Icon className="size-5" />
+                  </span>
+                  {label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
-      <Link href={cameraHref} className={camera} aria-label="Camera" title="Camera">
-        <Camera className="h-6 w-6" strokeWidth={2} />
-      </Link>
-      {signedIn ? (
-        <Link href="/" className={item(pathname === '/')} aria-label="Mijn lijsten" title="Mijn lijsten">
-          <Library className="h-6 w-6" strokeWidth={1.6} />
-        </Link>
-      ) : (
-        <Link href="/inloggen" className={item(pathname.startsWith('/inloggen'))} aria-label="Inloggen" title="Inloggen">
-          <LogIn className="h-6 w-6" strokeWidth={1.6} />
-        </Link>
-      )}
-    </nav>
+
+      <nav
+        aria-label="Menu"
+        className="fixed left-1/2 z-50 flex -translate-x-1/2 items-center gap-6 rounded-full border border-border bg-card/90 px-6 py-1 shadow-lg backdrop-blur-md md:hidden"
+        style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+      >
+        {email && (
+          <Link href="/profiel" className={item(pathname.startsWith('/profiel'))} aria-label="Profiel" title="Profiel">
+            <User className="h-6 w-6" strokeWidth={1.6} />
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-label={open ? 'Sluiten' : onList ? 'Boeken toevoegen aan deze lijst' : 'Boeken toevoegen'}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          className="grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-md transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          <Plus className={cn('h-6 w-6 transition-transform duration-200', open && 'rotate-45')} strokeWidth={2.2} />
+        </button>
+        {signedIn ? (
+          <Link href="/" className={item(pathname === '/')} aria-label="Mijn lijsten" title="Mijn lijsten">
+            <Library className="h-6 w-6" strokeWidth={1.6} />
+          </Link>
+        ) : (
+          <Link href="/inloggen" className={item(pathname.startsWith('/inloggen'))} aria-label="Inloggen" title="Inloggen">
+            <LogIn className="h-6 w-6" strokeWidth={1.6} />
+          </Link>
+        )}
+      </nav>
+
+      <input
+        ref={photoInput}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []).slice(0, 4)
+          e.target.value = ''
+          if (!files.length) return
+          setPendingPhotos(files)
+          go('photo')
+        }}
+      />
+    </>
   )
 }

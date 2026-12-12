@@ -18,7 +18,10 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   applicationName: 'Leesplank',
   openGraph: { type: 'website', locale: 'nl_NL', siteName: 'Leesplank' },
-  icons: { icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }, { url: '/favicon.ico', sizes: '32x32' }] },
+  icons: {
+    icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }, { url: '/favicon.ico', sizes: '32x32' }],
+    apple: '/apple-touch-icon.png',
+  },
 }
 
 export const viewport: Viewport = {

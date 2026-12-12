@@ -2,16 +2,20 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowLeft, Camera, Check, ChevronDown, ImagePlus, Loader2, PenLine } from 'lucide-react'
+import { ArrowLeft, Check, ChevronDown, Loader2, PenLine } from 'lucide-react'
 import CameraScanner, { type ScanResult } from './CameraScanner'
+import LinkSheet from './LinkSheet'
+import { ADD_WAYS, type AddWay } from './addOptions'
 import Checklist, { type ChecklistItem } from './Checklist'
 import ReplaceBook from './ReplaceBook'
 import { Button } from '../ui/Button'
 import Alert from '../ui/Alert'
 import BookSearch from '../BookSearch'
-import { api, CONFIDENT, errorText, findIsbn, recognizePhotos } from '@/lib/client'
+import { api, CONFIDENT, errorText, findIsbn, importLink, recognizePhotos } from '@/lib/client'
+import { takePendingPhotos } from '@/lib/pendingPhotos'
+import { cn } from '@/lib/cn'
 import { bookCount } from '@/lib/text'
-import type { RecognizedBook, WorkCandidate } from '@/lib/types'
+import type { RecognizeEvent, RecognizedBook, WorkCandidate } from '@/lib/types'
 
 type Step = 'pick' | 'reading' | 'review' | 'saving'
 
@@ -70,10 +74,16 @@ function TargetPicker({
   )
 }
 
+/** Short names for the four ways, under the checklist */
+const SHORT: Record<AddWay, string> = { shelf: 'Plank', codes: 'Barcode', link: 'Link', photo: "Foto's" }
+
 /**
- * Adding books: the camera (shelf photos and barcodes at once), saved photos
- * or typing → checklist → a new list or one of mine.
- * ?camera=1 opens the camera straight away; ?naar=<slug> picks the list.
+ * Adding books, four ways: a photo of a shelf or stack (the camera, which also
+ * catches barcodes), barcodes and QR codes, a link or pasted text, a saved
+ * photo. All end on one checklist, then a new list or one of mine.
+ *
+ * ?via=shelf|codes|link|photo opens a way at once (the plus menu); ?naar=<slug>
+ * picks the list; ?url= / ?text= (sharing to the installed app) reads a link.
  */
 export default function ScanFlow({ lists }: { lists: TargetList[] }) {
   const router = useRouter()
@@ -89,11 +99,12 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
   const [title, setTitle] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
-  const [scanning, setScanning] = useState(false)
+  const [camera, setCamera] = useState<'shelf' | 'codes' | null>(null)
+  const [linkOpen, setLinkOpen] = useState(false)
   const [unknownIsbns, setUnknownIsbns] = useState<string[]>([])
   const [editing, setEditing] = useState<string | null>(null)
-  // Reading a further photo while the checklist is on screen
-  const [readingMore, setReadingMore] = useState(false)
+  // What is being read right now: a photo or a link
+  const [busy, setBusy] = useState<'photo' | 'link' | null>(null)
 
   // A scanned ISBN: look it up and put it ticked on the checklist
   const onCode = useCallback(async (isbn: string): Promise<ScanResult> => {
@@ -106,51 +117,90 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
     return { isbn, title: work.title }
   }, [])
 
-  // The checklist appears as soon as the spines are read; matches fill it in
-  const read = useCallback(async (files: FileList | File[] | null): Promise<number | null> => {
-    if (!files?.length) return null
-    let count = 0
-    setError(null)
-    setStep((s) => (s === 'review' ? s : 'reading'))
-    setPreview(URL.createObjectURL(files[0]))
-    setReadingMore(true)
-    try {
-      await recognizePhotos(files, (event) => {
-        if (event.type === 'read') {
-          count = event.books.length
-          setItems((prev) =>
-            merge(prev, event.books.map((b) => ({ ...b, pending: true, checked: b.confidence >= CONFIDENT }))),
-          )
-          setStep('review')
-          setReadingMore(false)
-        } else {
-          setItems((prev) => applyMatch(prev, event.book))
-        }
-      })
-      setStep('review')
-      return count
-    } catch (err) {
-      setError(errorText(err))
-      setStep((s) => (s === 'reading' ? 'pick' : s))
-      return null
-    } finally {
-      setReadingMore(false)
-    }
-  }, [])
+  // Photos and links alike: the checklist appears as soon as the books are read, matches fill it in
+  const run = useCallback(
+    async (what: 'photo' | 'link', go: (onEvent: (event: RecognizeEvent) => void) => Promise<unknown>): Promise<number | null> => {
+      let count = 0
+      setError(null)
+      setBusy(what)
+      setStep((s) => (s === 'review' ? s : 'reading'))
+      try {
+        await go((event) => {
+          if (event.type === 'source') {
+            const name = event.title
+            if (name) setTitle((t) => t || name)
+          } else if (event.type === 'read') {
+            count = event.books.length
+            setItems((prev) =>
+              merge(prev, event.books.map((b) => ({ ...b, pending: !b.workId, checked: b.confidence >= CONFIDENT }))),
+            )
+            setStep('review')
+            setBusy(null)
+          } else {
+            setItems((prev) => applyMatch(prev, event.book))
+          }
+        })
+        setStep('review')
+        return count
+      } catch (err) {
+        setError(errorText(err))
+        setStep((s) => (s === 'reading' ? 'pick' : s))
+        return null
+      } finally {
+        setBusy(null)
+      }
+    },
+    [],
+  )
 
+  const read = useCallback(
+    (files: FileList | File[] | null) => {
+      if (!files?.length) return Promise.resolve(null)
+      setPreview(URL.createObjectURL(files[0]))
+      return run('photo', (onEvent) => recognizePhotos(files, onEvent))
+    },
+    [run],
+  )
   const readPhotos = useCallback((files: File[]) => read(files), [read])
 
-  // The camera button in the menu links here with ?camera=1; drop it so Back and reload don't reopen it
-  const openCamera = params.get('camera') === '1'
-  const [cameraAsked, setCameraAsked] = useState(false)
-  if (openCamera !== cameraAsked) {
-    setCameraAsked(openCamera)
-    if (openCamera) setScanning(true)
+  const readLink = useCallback(
+    (input: string) => {
+      setLinkOpen(false)
+      setCamera(null)
+      setPreview(null)
+      return run('link', (onEvent) => importLink(input, onEvent))
+    },
+    [run],
+  )
+
+  // Opened from the plus menu (?via=…) or by sharing to the app (?url=, ?text=): act once, then tidy the address
+  const asked = params.get('via') ?? params.get('camera') ?? (params.get('url') || params.get('text') ? 'share' : null)
+  const [handled, setHandled] = useState<string | null>(null)
+  const key = asked ? params.toString() : null
+  if (key !== handled) {
+    setHandled(key)
+    if (asked === 'shelf' || asked === '1') setCamera('shelf')
+    if (asked === 'codes') setCamera('codes')
+    if (asked === 'link') setLinkOpen(true)
   }
   useEffect(() => {
-    if (!openCamera) return
+    if (!asked) return
+    const act = () => {
+      if (asked === 'photo') read(takePendingPhotos())
+      if (asked === 'share') readLink(params.get('url') || params.get('text') || '')
+    }
+    act()
     router.replace(target ? `${pathname}?naar=${target}` : pathname, { scroll: false })
-  }, [openCamera, router, target, pathname])
+    // The address is read once per change of it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+
+  function choose(way: AddWay) {
+    setError(null)
+    if (way === 'shelf' || way === 'codes') setCamera(way)
+    else if (way === 'link') setLinkOpen(true)
+    else libraryInput.current?.click()
+  }
 
   function addManual(w: WorkCandidate) {
     setItems((prev) => merge(prev, [{ ...w, key: w.workId ?? `m:${w.title.toLowerCase()}`, confidence: 1, checked: true }]))
@@ -174,32 +224,48 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
     setStep('saving')
     setError(null)
     const payload = books.map(({ workId, title, author, coverUrl, year, isbn }) => ({ workId, title, author, coverUrl, year, isbn }))
+    // The server takes 200 books per request; a Goodreads export can be more
+    const chunks = Array.from({ length: Math.ceil(payload.length / 200) }, (_, i) => payload.slice(i * 200, i * 200 + 200))
     try {
-      if (target) {
-        await api(`/api/lists/${target}/entries`, { method: 'POST', body: { books: payload } })
-        router.push(`/l/${target}`)
-        router.refresh()
-      } else {
-        const { slug } = await api<{ slug: string }>('/api/lists', {
-          method: 'POST',
-          body: { title: title.trim() || undefined, books: payload },
-        })
-        router.push(`/l/${slug}?nieuw=1`)
+      let slug = target
+      if (!slug) {
+        slug = (
+          await api<{ slug: string }>('/api/lists', {
+            method: 'POST',
+            body: { title: title.trim() || undefined, books: chunks.shift() },
+          })
+        ).slug
       }
+      for (const chunk of chunks) {
+        await api(`/api/lists/${slug}/entries`, { method: 'POST', body: { books: chunk } })
+      }
+      router.push(target ? `/l/${slug}` : `/l/${slug}?nieuw=1`)
+      router.refresh()
     } catch (err) {
       setError(errorText(err, target ? 'Toevoegen lukte niet' : 'De lijst kon niet worden gemaakt'))
       setStep('review')
     }
   }
 
-  // Inputs and scanner stay mounted across steps
+  // Inputs, camera and sheets stay mounted across steps
   const shared = (
     <>
-      <input ref={libraryInput} type="file" accept="image/*" multiple hidden onChange={(e) => read(e.target.files)} />
-      {scanning && (
+      <input
+        ref={libraryInput}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          read(Array.from(e.target.files ?? []).slice(0, 4))
+          e.target.value = ''
+        }}
+      />
+      {camera && (
         <CameraScanner
           onCode={onCode}
-          onPhotos={readPhotos}
+          onLink={readLink}
+          onPhotos={camera === 'shelf' ? readPhotos : undefined}
           top={
             lists.length > 0 && (
               <TargetPicker
@@ -211,11 +277,12 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
             )
           }
           onClose={() => {
-            setScanning(false)
+            setCamera(null)
             setStep((s) => (s !== 'pick' || items.length || unknownIsbns.length ? (s === 'reading' ? s : 'review') : s))
           }}
         />
       )}
+      {linkOpen && <LinkSheet onRead={readLink} onClose={() => setLinkOpen(false)} />}
       {editItem && (
         <ReplaceBook
           item={editItem}
@@ -232,33 +299,49 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
 
   if (step === 'pick') {
     return (
-      <div className="mx-auto max-w-xl text-center">
+      <div className="mx-auto max-w-xl">
         {shared}
-        <h1 className="page-title">{target ? 'Boeken toevoegen' : 'Fotografeer je boekenplank'}</h1>
-        <p className="page-subtitle mx-auto max-w-md">
-          Wij lezen de ruggen, jij vinkt aan wat klopt. Houd je een boek met de achterkant voor de camera, dan pakt hij de barcode vanzelf.
-        </p>
-        {lists.length > 0 && (
-          <TargetPicker
-            lists={lists}
-            value={target}
-            onChange={setTarget}
-            className="relative mx-auto mt-6 flex h-11 w-fit max-w-full items-center rounded-full border bg-card px-4 text-sm"
-          />
-        )}
-        <div className="mt-6 flex flex-col gap-3">
-          <Button size="xl" onClick={() => setScanning(true)} className="w-full">
-            <Camera /> Camera
-          </Button>
-          <Button size="lg" variant="outline" onClick={() => libraryInput.current?.click()} className="w-full">
-            <ImagePlus /> Kies uit je foto&apos;s
-          </Button>
-          <button type="button" onClick={() => setStep('review')} className="mt-1 text-sm text-muted-foreground hover:text-foreground">
+        <div className="text-center">
+          <h1 className="page-title">Boeken toevoegen</h1>
+          <p className="page-subtitle mx-auto max-w-md">Kies hoe. Daarna vink je aan wat klopt.</p>
+          {lists.length > 0 && (
+            <TargetPicker
+              lists={lists}
+              value={target}
+              onChange={setTarget}
+              className="relative mx-auto mt-5 flex h-11 w-fit max-w-full items-center rounded-full border bg-card px-4 text-sm"
+            />
+          )}
+        </div>
+        <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+          {ADD_WAYS.map(({ way, icon: Icon, label, hint }, i) => (
+            <li key={way}>
+              <button
+                type="button"
+                onClick={() => choose(way)}
+                className={cn(
+                  'flex h-full w-full items-center gap-4 rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  i === 0 ? 'border-primary bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-card hover:bg-muted/60',
+                )}
+              >
+                <span className={cn('grid size-11 shrink-0 place-items-center rounded-full', i === 0 ? 'bg-primary-foreground/15' : 'bg-primary/10 text-primary')}>
+                  <Icon className="size-5" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-medium">{label}</span>
+                  <span className={cn('block text-sm', i === 0 ? 'text-primary-foreground/80' : 'text-muted-foreground')}>{hint}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 text-center">
+          <button type="button" onClick={() => setStep('review')} className="h-11 text-sm text-muted-foreground hover:text-foreground">
             <PenLine className="mr-1 inline size-3.5" /> Of typ titels zelf in
           </button>
         </div>
         {error && <Alert className="mt-4">{error}</Alert>}
-        <p className="mt-10 text-xs text-muted-foreground">Je foto wordt alleen gelezen, nooit bewaard.</p>
+        <p className="mt-8 text-center text-xs text-muted-foreground">Foto&apos;s en teksten worden alleen gelezen, nooit bewaard.</p>
       </div>
     )
   }
@@ -267,13 +350,17 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
     return (
       <div className="mx-auto max-w-md text-center">
         {shared}
-        {preview && (
+        {preview && busy !== 'link' && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={preview} alt="" className="mx-auto mb-6 max-h-64 rounded-lg object-cover opacity-70 shadow-md" />
         )}
         <Loader2 className="mx-auto size-8 animate-spin text-primary" />
-        <p className="mt-4 font-medium">Ruggen lezen…</p>
-        <p className="mt-1 text-sm text-muted-foreground">Meestal binnen 10 seconden. Je kunt het lijstje alvast nakijken terwijl we de omslagen zoeken.</p>
+        <p className="mt-4 font-medium">{busy === 'link' ? 'Pagina lezen…' : 'Ruggen lezen…'}</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {busy === 'link'
+            ? 'We halen de boeken uit de tekst. Bij een lang artikel duurt dat even.'
+            : 'Meestal binnen 10 seconden. Je kunt het lijstje alvast nakijken terwijl we de omslagen zoeken.'}
+        </p>
       </div>
     )
   }
@@ -302,7 +389,7 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
         ) : items.length ? (
           'Vink uit wat niet klopt. Verkeerd boek? Tik op het potlood.'
         ) : (
-          'Zoek op titel, schrijver of ISBN, of pak de camera.'
+          'Zoek op titel, schrijver of ISBN, of kies hieronder een andere manier.'
         )}
       </p>
 
@@ -316,19 +403,25 @@ export default function ScanFlow({ lists }: { lists: TargetList[] }) {
         />
       )}
 
-      {readingMore && (
+      {busy && (
         <p className="mt-3 flex items-center gap-2 rounded-md bg-muted px-3 py-3 text-sm">
-          <Loader2 className="size-4 animate-spin text-primary" /> Nieuwe foto lezen…
+          <Loader2 className="size-4 animate-spin text-primary" /> {busy === 'link' ? 'Pagina lezen…' : 'Nieuwe foto lezen…'}
         </p>
       )}
 
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <Button variant="outline" size="lg" onClick={() => setScanning(true)}>
-          <Camera /> Camera
-        </Button>
-        <Button variant="outline" size="lg" onClick={() => libraryInput.current?.click()} disabled={readingMore}>
-          <ImagePlus /> Uit je foto&apos;s
-        </Button>
+      <div className="mt-4 grid grid-cols-4 gap-2" role="group" aria-label="Meer boeken toevoegen">
+        {ADD_WAYS.map(({ way, icon: Icon, label }) => (
+          <button
+            key={way}
+            type="button"
+            onClick={() => choose(way)}
+            aria-label={label}
+            className="flex h-16 flex-col items-center justify-center gap-1 rounded-lg border bg-card text-xs font-medium hover:bg-muted/60"
+          >
+            <Icon className="size-5 text-primary" />
+            {SHORT[way]}
+          </button>
+        ))}
       </div>
 
       <div className="mt-6">

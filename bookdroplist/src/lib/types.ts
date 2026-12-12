@@ -24,7 +24,11 @@ export interface RecognizedBook extends WorkCandidate {
 }
 
 /** A line from /api/recognize: all reads first, then one per matched book */
-export type RecognizeEvent = { type: 'read'; books: RecognizedBook[] } | { type: 'match'; book: RecognizedBook }
+export type RecognizeEvent =
+  | { type: 'read'; books: RecognizedBook[] }
+  | { type: 'match'; book: RecognizedBook }
+  /** From a link or text: a name for the list (the page's title) */
+  | { type: 'source'; title: string | null }
 
 /** One book on a list, as the editor shows it */
 export interface EditorEntry {
