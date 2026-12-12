@@ -62,15 +62,34 @@ interface RawRead {
 
 /** Volume and series numbers in a title: "Erzählungen 2", "In Nacht und Eis II" */
 const VOLUME = /^(?:\d{1,3}|[ivx]{2,4})$/
+const ROMAN: Record<string, number> = { i: 1, v: 5, x: 10 }
+/** "iv" → "4", "12" → "12": volume 1 and volume I are the same */
+function arabic(w: string): string {
+  if (/^\d+$/.test(w)) return String(Number(w))
+  let n = 0
+  for (let i = 0; i < w.length; i++) {
+    const v = ROMAN[w[i]]
+    n += v < (ROMAN[w[i + 1]] ?? 0) ? -v : v
+  }
+  return String(n)
+}
 function volumes(title: string): string {
   const words = normalize(title).split(' ')
   // A lone "I", "V" or "X" counts only at the end: "In Nacht und Eis I", not "I Am Pilgrim"
-  return words.filter((w, i) => VOLUME.test(w) || (i === words.length - 1 && i > 0 && /^[ivx]$/.test(w))).join(' ')
+  return words
+    .filter((w, i) => VOLUME.test(w) || (i === words.length - 1 && i > 0 && /^[ivx]$/.test(w)))
+    .map(arabic)
+    .join(' ')
 }
 
 function clean(raw: RawRead): Read | null {
-  const title = (raw.title ?? '').replace(/\s+/g, ' ').trim()
-  if (title.length < 2) return null
+  // "...PEROR PENGUINS": the dots only say the spine was cut off
+  const title = (raw.title ?? '')
+    .replace(/^(?:\.{2,}|…)\s*|\s*(?:\.{2,}|…)$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  // Two letters ("ht") are a scrap of a spine, not a title
+  if ((title.match(/\p{L}|\p{N}/gu) ?? []).length < 3) return null
   return {
     title: title.slice(0, 300),
     author: (raw.author ?? '')
@@ -88,21 +107,29 @@ function clean(raw: RawRead): Read | null {
  * and "Erzählungen 2" stay two books.
  */
 export function sameRead(a: Read, b: Read): boolean {
-  const ta = normalize(a.title).split(' ').filter(Boolean)
-  const tb = normalize(b.title).split(' ').filter(Boolean)
+  // A single letter is a cut-off scrap ("D Höhlen im Ste"), unless it is a volume
+  const ta = normalize(a.title).split(' ').filter((w) => w.length > 1 || /^[ivx\d]$/.test(w))
+  const tb = normalize(b.title).split(' ').filter((w) => w.length > 1 || /^[ivx\d]$/.test(w))
   const isVolume = (w: string) => VOLUME.test(w) || /^[ivx]$/.test(w)
   const va = volumes(a.title)
   const vb = volumes(b.title)
   if (va && vb && va !== vb) return false
   const wa = ta.filter((w) => !isVolume(w))
-  const wb = new Set(tb.filter((w) => !isVolume(w)))
-  if (!wa.length || !wb.size) return false
-  const shared = wa.filter((w) => wb.has(w)).length
-  if (shared / Math.min(wa.length, wb.size) < 0.8) return false
-  // Different authors on both: two books with the same title
+  const wb = tb.filter((w) => !isVolume(w))
+  if (!wa.length || !wb.length) return false
+  // A word cut off at a tile's edge ("Höhlen", "EROR") still counts
+  const like = (x: string, y: string) =>
+    x === y || (Math.min(x.length, y.length) >= 3 && (x.startsWith(y) || y.startsWith(x) || x.endsWith(y) || y.endsWith(x)))
+  const shared = wa.filter((w) => wb.some((x) => like(w, x))).length
+  if (shared / Math.min(wa.length, wb.length) < 0.8) return false
+  // The very same title of some length: the same book, even when the author
+  // was read differently ("Grassi" and "Grube")
+  if (wa.length >= 3 && wa.join(' ') === wb.join(' ')) return true
+  // Different authors on both: two books with the same title. A misread or
+  // cut-off name ("SONNLI") still agrees on its first letters.
   const sa = normalize(a.author).split(' ').filter((w) => w.length > 2)
-  const sb = new Set(normalize(b.author).split(' ').filter((w) => w.length > 2))
-  return !sa.length || !sb.size || sa.some((w) => sb.has(w))
+  const sb = normalize(b.author).split(' ').filter((w) => w.length > 2)
+  return !sa.length || !sb.length || sa.some((w) => sb.some((x) => like(w, x) || w.slice(0, 4) === x.slice(0, 4)))
 }
 
 /** Overlapping crops of a large photo, as JPEG; none for a small one */
