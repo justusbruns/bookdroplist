@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Camera, CircleUserRound, Library, LogIn } from 'lucide-react'
+import { Camera, User, Library, LogIn } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import PhotoButton from './flow/PhotoButton'
 
@@ -38,7 +38,7 @@ export default function MobileTabBar({ email }: { email: string | null }) {
     >
       {email && (
         <Link href="/profiel" className={item(pathname.startsWith('/profiel'))} aria-label="Profiel" title="Profiel">
-          <CircleUserRound className="h-6 w-6" strokeWidth={1.6} />
+          <User className="h-6 w-6" strokeWidth={1.6} />
         </Link>
       )}
       {signedIn ? (
