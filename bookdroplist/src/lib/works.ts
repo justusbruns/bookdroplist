@@ -1,7 +1,7 @@
 import 'server-only'
 import { normalizeIsbn } from './isbn'
 import { DAY, fetchJson, withParams } from './http'
-import { normalize } from './text'
+import { normalize, repairTitle } from './text'
 import type { WorkCandidate } from './types'
 
 // Resolving books to Open Library works. A work is the book independent of
@@ -74,7 +74,8 @@ export async function searchWorks(query: string, limit = 8): Promise<WorkCandida
   const q = query.trim()
   if (q.length < 2) return []
   const isbn = normalizeIsbn(q)
-  return olSearch(isbn ? { isbn } : { q }, limit)
+  const hits = await olSearch(isbn ? { isbn } : { q }, limit)
+  return isbn ? hits : hits.map((h) => ({ ...h, title: repairTitle(h.title, q) }))
 }
 
 interface OLEdition {

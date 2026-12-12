@@ -2,7 +2,7 @@ import 'server-only'
 import { GoogleGenerativeAI, SchemaType, type ResponseSchema } from '@google/generative-ai'
 import { resolveWork } from './works'
 import { mapLimit } from './async'
-import { normalize } from './text'
+import { normalize, repairTitle } from './text'
 import type { RecognizedBook } from './types'
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-flash-latest'
@@ -94,7 +94,7 @@ export async function recognizeBooks(files: File[]): Promise<RecognizedBook[]> {
       key: work?.workId ?? `read-${i}`,
       workId: work?.workId ?? null,
       // A translation keeps the title as printed on this copy; the work id links them
-      title: work && sameTitle(work.title, r.title) ? work.title : r.title,
+      title: work && sameTitle(work.title, r.title) ? repairTitle(work.title, r.title) : r.title,
       author: work?.author || r.author,
       coverUrl: work?.coverUrl ?? null,
       year: work?.year ?? null,
