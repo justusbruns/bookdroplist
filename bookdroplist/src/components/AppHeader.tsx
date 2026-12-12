@@ -8,7 +8,7 @@ import Logo from './Logo'
 export default function AppHeader({ signedIn }: { signedIn: boolean }) {
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-border bg-card/90 backdrop-blur-md">
+      <header className="fixed inset-x-0 top-0 z-30 border-b border-border bg-card/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 md:h-16 md:px-6">
           <Link
             href="/"
@@ -38,6 +38,8 @@ export default function AppHeader({ signedIn }: { signedIn: boolean }) {
           </nav>
         </div>
       </header>
+      {/* Fixed rather than sticky: iOS Safari let the sticky bar scroll away. This keeps its place. */}
+      <div aria-hidden className="h-14 shrink-0 md:h-16" />
       <MobileTabBar signedIn={signedIn} />
     </>
   )
