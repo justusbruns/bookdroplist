@@ -36,7 +36,8 @@ function beep(ctx: AudioContext | null) {
 
 /**
  * Full-screen camera. It keeps reading ISBN barcodes: hold books in front of
- * it one after another, each new ISBN goes to onCode. With onPhotos it is
+ * it one after another, each new ISBN goes to onCode. With onLink it also
+ * reads QR codes, and a QR code with a web address goes there. With onPhotos it is
  * also a camera for shelves: the round button takes the current frame and
  * hands it over to be read, and the picture button picks saved photos. The
  * tray at the bottom shows what was caught. `top` sits in the top bar (where
@@ -44,11 +45,14 @@ function beep(ctx: AudioContext | null) {
  */
 export default function CameraScanner({
   onCode,
+  onLink,
   onPhotos,
   onClose,
   top,
 }: {
   onCode: (isbn: string) => Promise<ScanResult>
+  /** A QR code with a web address */
+  onLink?: (url: string) => void
   /** Read shelf photos; resolves to the number of books read, null when it failed */
   onPhotos?: (files: File[]) => Promise<number | null>
   onClose: () => void
@@ -87,7 +91,7 @@ export default function CameraScanner({
         const caps = track.current?.getCapabilities?.() as { torch?: boolean } | undefined
         if (caps?.torch) setTorch(false)
 
-        const detector = await createDetector()
+        const detector = await createDetector(onLink ? ['ean_13', 'qr_code'] : ['ean_13'])
         if (stopped) return
         setState('scanning')
 
@@ -103,6 +107,14 @@ export default function CameraScanner({
               crop.height = Math.round(sh * scale)
               crop.getContext('2d')!.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, crop.width, crop.height)
               for (const { rawValue } of await detector.detect(crop)) {
+                if (onLink && /^https?:\/\/\S+$/i.test(rawValue.trim())) {
+                  if (seen.has(rawValue)) continue
+                  seen.add(rawValue)
+                  navigator.vibrate?.(60)
+                  beep(audio.current)
+                  onLink(rawValue.trim())
+                  continue
+                }
                 const code = rawValue.replace(/\D/g, '')
                 if (!isIsbn13(code) || seen.has(code)) continue
                 seen.add(code)
@@ -136,7 +148,7 @@ export default function CameraScanner({
       if (timer) clearTimeout(timer)
       stream?.getTracks().forEach((t) => t.stop())
     }
-  }, [onCode])
+  }, [onCode, onLink])
 
   useEffect(() => () => void audio.current?.close().catch(() => {}), [])
 
@@ -209,7 +221,7 @@ export default function CameraScanner({
               ))}
             </div>
           ) : (
-            <div className="h-32 w-72 max-w-[80%] rounded-xl border-2 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]" />
+            <div className={cn('w-72 max-w-[80%] rounded-xl border-2 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]', onLink ? 'h-52' : 'h-32')} />
           )}
         </div>
         <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 p-4" style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }}>
@@ -232,7 +244,9 @@ export default function CameraScanner({
               ? error
               : shelf
                 ? 'Druk op de knop voor een foto van de plank, of houd een barcode in beeld'
-                : 'Houd de barcode op de achterkant in het kader'}
+                : onLink
+                  ? 'Houd de barcode op de achterkant, of een QR-code, in het kader'
+                  : 'Houd de barcode op de achterkant in het kader'}
         </p>
       </div>
 

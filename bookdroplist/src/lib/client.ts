@@ -40,10 +40,32 @@ export async function recognizePhotos(
 ): Promise<RecognizedBook[]> {
   const form = new FormData()
   for (const f of Array.from(files).slice(0, 4)) form.append('image', await shrinkImage(f), 'foto.jpg')
-  const res = await fetch('/api/recognize', { method: 'POST', body: form })
+  return readEvents(await fetch('/api/recognize', { method: 'POST', body: form }), 'Het lezen van de foto lukte niet', onEvent)
+}
+
+/**
+ * A link (an article, a Goodreads shelf, an Open Library list) or pasted text
+ * to a checklist. The same events as a photo, after a 'source' event with a
+ * name for the list.
+ */
+export async function importLink(input: string, onEvent?: (event: RecognizeEvent) => void): Promise<RecognizedBook[]> {
+  const res = await fetch('/api/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ input }),
+  })
+  return readEvents(res, 'Deze link lezen lukte niet', onEvent)
+}
+
+/** The stream of JSON lines from recognize or import, event by event */
+async function readEvents(
+  res: Response,
+  failure: string,
+  onEvent?: (event: RecognizeEvent) => void,
+): Promise<RecognizedBook[]> {
   if (!res.ok || !res.body) {
     const data = await res.json().catch(() => ({}))
-    throw new Error(data.error || 'Het lezen van de foto lukte niet')
+    throw new Error(data.error || failure)
   }
 
   const books = new Map<string, RecognizedBook>()
@@ -58,7 +80,7 @@ export async function recognizePhotos(
       if (!line.trim()) continue
       const event = JSON.parse(line) as RecognizeEvent
       if (event.type === 'read') event.books.forEach((b) => books.set(b.key, b))
-      else books.set(event.book.key, event.book)
+      else if (event.type === 'match') books.set(event.book.key, event.book)
       onEvent?.(event)
     }
     if (done) break
