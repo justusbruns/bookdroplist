@@ -42,9 +42,9 @@ export default function AddBooks({
     try {
       const list = typeof books === 'function' ? await books() : books
       if (!list.length) return
-      const { added, seenAgain } = await api<{ added: number; seenAgain: number }>(url, { method: 'POST', body: { books: list } })
+      const { added, already } = await api<{ added: number; already: number }>(url, { method: 'POST', body: { books: list } })
       const { entries } = await api<{ entries: EditorEntry[] }>(url)
-      const notice = [added ? `${added} toegevoegd` : null, seenAgain ? `${seenAgain} stonden er al` : null]
+      const notice = [added ? `${added} toegevoegd` : null, already ? `${already} stonden er al` : null]
         .filter(Boolean)
         .join(', ')
       onAdded(entries, notice || 'Niets nieuws gevonden')
@@ -69,7 +69,7 @@ export default function AddBooks({
     <section>
       <h2 className="section-title">Boeken toevoegen</h2>
       <p className="mb-3 text-sm text-muted-foreground">
-        Zoek een titel, of maak een nieuwe foto: wat er al op staat telt als &ldquo;weer gezien&rdquo;.
+        Zoek een titel, of maak een nieuwe foto. Boeken die er al op staan komen er niet dubbel op.
       </p>
       <div className="flex flex-col gap-2 sm:flex-row">
         <div className="flex-1">

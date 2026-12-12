@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { addEntries, body, db, editableList, handle, HttpError, parseBooks, touchList, upsertWorks } from '@/lib/api'
+import { addEntries, body, db, handle, ownList, HttpError, parseBooks, touchList, upsertWorks } from '@/lib/api'
 import { getList, toEditorEntry } from '@/lib/lists'
 
 type Ctx = { params: Promise<{ slug: string }> }
@@ -15,9 +15,9 @@ export const GET = handle(async (_request: NextRequest, { params }: Ctx) => {
 // Add books to a list (search, barcode or another photo)
 export const POST = handle(async (request: NextRequest, { params }: Ctx) => {
   const { slug } = await params
-  const { client, session, listId, isOwner } = await editableList(slug, { ownerOnly: false })
+  const { client, session, listId } = await ownList(slug)
   const books = parseBooks((await body(request)).books)
   const result = await addEntries(client, listId, await upsertWorks(client, books), session.userId)
-  if (isOwner) await touchList(client, listId)
+  await touchList(client, listId)
   return NextResponse.json(result)
 })

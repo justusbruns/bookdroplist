@@ -14,7 +14,7 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
 export const metadata: Metadata = {
   title: { default: 'Leesplank: deel je boeken', template: '%s · Leesplank' },
   description:
-    'Maak een foto van je boekenkast en krijg meteen een deelbare lijst. Zie welke boeken je kunt lenen, kopen of krijgen bij jou in de buurt.',
+    'Maak een foto van je boekenkast en krijg meteen een lijst van je boeken, om te delen of op je eigen pagina te zetten.',
   metadataBase: new URL(siteUrl),
   applicationName: 'Leesplank',
   openGraph: { type: 'website', locale: 'nl_NL', siteName: 'Leesplank' },

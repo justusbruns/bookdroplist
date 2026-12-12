@@ -14,7 +14,7 @@ export default async function EditPage({ params }: { params: Promise<{ slug: str
   if (!session) redirect(`/inloggen?next=${encodeURIComponent(`/l/${slug}/bewerk`)}`)
   const list = await getList(await db(), slug, session.userId)
   if (!list) notFound()
-  if (!list.canEdit) redirect(`/l/${slug}`)
+  if (!list.isOwner) redirect(`/l/${slug}`)
 
   return (
     <main className="page-main">
@@ -22,7 +22,7 @@ export default async function EditPage({ params }: { params: Promise<{ slug: str
         <Link href={`/l/${slug}`} className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" /> Terug naar de lijst
         </Link>
-        <h1 className="page-title">{list.isOwner ? 'Bewerken' : 'Aanvullen'}</h1>
+        <h1 className="page-title">Bewerken</h1>
         <p className="page-subtitle">{list.title}</p>
         <div className="mt-8">
           <ListEditor
@@ -30,14 +30,10 @@ export default async function EditPage({ params }: { params: Promise<{ slug: str
               slug: list.slug,
               title: list.title,
               description: list.description,
-              defaultStatus: list.defaultStatus,
-              editMode: list.editMode,
               isPublic: list.isPublic,
               locationKind: list.locationKind,
               locationName: list.locationName,
               hasLocation: list.latitude !== null,
-              isOwner: list.isOwner,
-              autoKind: list.autoKind,
             }}
             entries={list.entries.map(toEditorEntry)}
           />

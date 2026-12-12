@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Library, LogIn, Plus, Search } from 'lucide-react'
+import { Library, LogIn, Plus } from 'lucide-react'
 import { LinkButton } from './ui/Button'
 import MobileTabBar from './MobileTabBar'
 import Logo from './Logo'
@@ -32,9 +32,6 @@ export default function AppHeader({ email }: { email: string | null }) {
             </Link>
           )}
           <nav className="hidden items-center gap-1 md:ml-auto md:flex" aria-label="Menu">
-            <LinkButton href="/zoek" variant="ghost">
-              <Search /> Zoeken
-            </LinkButton>
             {signedIn ? (
               <LinkButton href="/" variant="ghost">
                 <Library /> Mijn lijsten

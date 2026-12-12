@@ -3,13 +3,13 @@
 import { useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Camera, Library, LogIn, Search } from 'lucide-react'
+import { Camera, Library, LogIn } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import PhotoButton from './flow/PhotoButton'
 
 /**
- * Mobile menu: a floating pill within thumb reach. Search · new photo (filled,
- * in the middle; opens the camera at once) · my lists or sign in. Icons only; labels as aria-label.
+ * Mobile menu: a floating pill within thumb reach. My lists · new photo (filled;
+ * opens the camera at once), or for visitors new photo · sign in. Icons only; labels as aria-label.
  */
 export default function MobileTabBar({ signedIn }: { signedIn: boolean }) {
   const pathname = usePathname()
@@ -34,9 +34,6 @@ export default function MobileTabBar({ signedIn }: { signedIn: boolean }) {
       className="fixed left-1/2 z-40 flex -translate-x-1/2 items-center gap-6 rounded-full border border-border bg-card/90 px-6 py-1 shadow-lg backdrop-blur-md md:hidden"
       style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
     >
-      <Link href="/zoek" className={item(pathname.startsWith('/zoek'))} aria-label="Zoeken" title="Zoeken">
-        <Search className="h-6 w-6" strokeWidth={1.6} />
-      </Link>
       {signedIn ? (
         <PhotoButton label="Foto maken" className={camera}>
           <Camera className="h-6 w-6" strokeWidth={2} />

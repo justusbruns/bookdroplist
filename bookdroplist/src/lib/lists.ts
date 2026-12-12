@@ -1,8 +1,7 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { isStatus, STATUS_LABEL, type Status } from './status'
 import { bookCount } from './text'
-import type { AutoKind, EditMode, EditorEntry, LocationKind } from './types'
+import type { EditorEntry, LocationKind } from './types'
 
 export interface EntryView {
   id: string
@@ -13,13 +12,7 @@ export interface EntryView {
   year: number | null
   description: string | null
   publisher: string | null
-  /** Status as shown: the entry's own, or the list default */
-  status: Status
-  /** Only set when it differs from the list default */
-  ownStatus: Status | null
-  price: number | null
   position: number
-  lastSeenAt: string | null
 }
 
 export interface ListView {
@@ -28,10 +21,7 @@ export interface ListView {
   title: string
   description: string | null
   ownerId: string | null
-  defaultStatus: Status
-  editMode: EditMode
   locationKind: LocationKind
-  autoKind: AutoKind | null
   /** Shown on the owner's public profile page */
   isPublic: boolean
   /** Public coordinates: exact for public lists, ~500 m grid for private ones */
@@ -42,17 +32,13 @@ export interface ListView {
   updatedAt: string | null
   entries: EntryView[]
   isOwner: boolean
-  canEdit: boolean
 }
 
 export interface ListSummary {
   id: string
   slug: string
   title: string
-  defaultStatus: Status
   locationKind: LocationKind
-  editMode: EditMode
-  autoKind: AutoKind | null
   locationName: string | null
   isPublic: boolean
   updatedAt: string | null
@@ -62,7 +48,7 @@ export interface ListSummary {
 
 // Columns safe to send to any visitor
 const LIST_COLUMNS =
-  'id, share_url, name, description, user_id, default_status, edit_mode, location_kind, auto_kind, public_latitude, public_longitude, location_name, city, is_public, created_at, updated_at'
+  'id, share_url, name, description, user_id, location_kind, public_latitude, public_longitude, location_name, city, is_public, created_at, updated_at'
 
 type Db = SupabaseClient
 
@@ -72,10 +58,7 @@ interface ListRow {
   name: string
   description: string | null
   user_id: string | null
-  default_status: string
-  edit_mode: string
   location_kind: string
-  auto_kind: string | null
   public_latitude: number | string | null
   public_longitude: number | string | null
   location_name: string | null
@@ -88,9 +71,6 @@ interface ListRow {
 interface EntryRow {
   id: string
   position: number
-  status: string | null
-  price: number | string | null
-  last_seen_at: string | null
   book: {
     id: string
     title: string
@@ -114,39 +94,31 @@ function cleanAuthor(author: string | null | undefined): string {
 }
 
 function mapList(row: ListRow, userId: string | null): Omit<ListView, 'entries'> {
-  const defaultStatus: Status = isStatus(row.default_status) ? row.default_status : 'have'
-  const isOwner = !!userId && row.user_id === userId
-  const editMode: EditMode = row.edit_mode === 'anyone_with_link' ? 'anyone_with_link' : 'owner'
   return {
     id: row.id,
     slug: row.share_url,
     title: row.name,
     description: row.description,
     ownerId: row.user_id,
-    defaultStatus,
-    editMode,
     locationKind: row.location_kind === 'public' ? 'public' : 'private',
-    autoKind: row.auto_kind === 'have' || row.auto_kind === 'want' ? row.auto_kind : null,
     latitude: num(row.public_latitude),
     longitude: num(row.public_longitude),
     locationName: row.location_name || row.city,
     isPublic: !!row.is_public,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    isOwner,
-    canEdit: isOwner || (!!userId && editMode === 'anyone_with_link'),
+    isOwner: !!userId && row.user_id === userId,
   }
 }
 
 const ENTRY_COLUMNS =
-  'id, position, status, price, last_seen_at, book:books(id, title, author, cover_url, publication_year, description, publisher)'
+  'id, position, book:books(id, title, author, cover_url, publication_year, description, publisher)'
 
-function mapEntries(rows: EntryRow[], defaultStatus: Status): EntryView[] {
+function mapEntries(rows: EntryRow[]): EntryView[] {
   return rows
     .sort((a, b) => a.position - b.position)
     .flatMap(({ book, ...e }) => {
       if (!book) return []
-      const own = isStatus(e.status) ? e.status : null
       return [{
         id: e.id,
         bookId: book.id,
@@ -156,23 +128,19 @@ function mapEntries(rows: EntryRow[], defaultStatus: Status): EntryView[] {
         year: book.publication_year,
         description: book.description,
         publisher: book.publisher,
-        status: own ?? defaultStatus,
-        ownStatus: own && own !== defaultStatus ? own : null,
-        price: num(e.price),
         position: e.position,
-        lastSeenAt: e.last_seen_at,
       }]
     })
 }
 
 /** The fields the editor needs per book */
 export function toEditorEntry(e: EntryView): EditorEntry {
-  return { id: e.id, title: e.title, author: e.author, coverUrl: e.coverUrl, ownStatus: e.ownStatus, price: e.price }
+  return { id: e.id, title: e.title, author: e.author, coverUrl: e.coverUrl }
 }
 
-/** "12 boeken · Te leen · Oost, Amsterdam": for link previews */
+/** "12 boeken · Oost, Amsterdam": for link previews */
 export function describeList(list: ListView): string {
-  return [bookCount(list.entries.length), STATUS_LABEL[list.defaultStatus], list.locationName].filter(Boolean).join(' · ')
+  return [bookCount(list.entries.length), list.locationName].filter(Boolean).join(' · ')
 }
 
 /**
@@ -194,7 +162,7 @@ export async function getList(
   ])
   if (!row) return null
   const list = mapList(row, uid)
-  return { ...list, entries: mapEntries(row.list_books ?? [], list.defaultStatus) }
+  return { ...list, entries: mapEntries(row.list_books ?? []) }
 }
 
 export async function getMyLists(db: Db, userId: string, { publicOnly = false } = {}): Promise<ListSummary[]> {
@@ -216,15 +184,12 @@ export async function getMyLists(db: Db, userId: string, { publicOnly = false } 
     >()
 
   return (rows ?? []).map((r) => {
-    const { id, slug, title, defaultStatus, locationKind, editMode, autoKind, locationName, isPublic, updatedAt } = mapList(r, userId)
+    const { id, slug, title, locationKind, locationName, isPublic, updatedAt } = mapList(r, userId)
     return {
       id,
       slug,
       title,
-      defaultStatus,
       locationKind,
-      editMode,
-      autoKind,
       locationName,
       isPublic,
       updatedAt,
