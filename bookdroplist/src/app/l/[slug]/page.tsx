@@ -5,12 +5,13 @@ import { notFound } from 'next/navigation'
 import { ExternalLink, Lightbulb, MapPin, Pencil, PartyPopper, Plus } from 'lucide-react'
 import { after } from 'next/server'
 import { db } from '@/lib/api'
-import { fillCovers } from '@/lib/enrich'
+import { fillCovers, verifyEntries } from '@/lib/enrich'
 import { getSession } from '@/lib/session'
 import { describeList, getList, readablePath } from '@/lib/lists'
 import { bookCount, hostOf } from '@/lib/text'
 import { timeAgo } from '@/lib/time'
 import ShareList from '@/components/list/ShareList'
+import SaveListButton from '@/components/list/SaveListButton'
 import PrintList from '@/components/list/PrintList'
 import QRCode from 'qrcode'
 import { siteOrigin } from '@/lib/site'
@@ -64,11 +65,15 @@ const load = cache(async function load(slug: string) {
   const sessionPromise = getSession()
   const client = await db()
   const [list, session] = await Promise.all([getList(client, slug, sessionPromise.then((s) => s?.userId ?? null)), sessionPromise])
-  // Books still without a cover: look again once the page is sent. Saving
-  // needs a signed-in user (upsert_work), so only then.
+  // Once the page is sent; saving needs a signed-in user (upsert_work)
   if (list && session) {
-    const missing = list.entries.filter((e) => !e.coverUrl).map((e) => e.bookId)
-    if (missing.length) after(() => fillCovers(client, missing))
+    // Who keeps the list: books never found are checked for misreads (and
+    // covers). Anyone else signed in: missing covers are looked for.
+    if (list.canManage) after(() => verifyEntries(client, list.id, list.entries))
+    else {
+      const missing = list.entries.filter((e) => !e.coverUrl).map((e) => e.bookId)
+      if (missing.length) after(() => fillCovers(client, missing))
+    }
   }
   const readable = list ? await readablePath(client, list) : null
   return { list, signedIn: !!session, readable }
@@ -187,6 +192,9 @@ export default async function ListPage({ params, searchParams }: Props) {
           {canAdd && <LinkButton href={`/nieuw?naar=${list.slug}`}><Plus /> {t.add}</LinkButton>}
           {list.isOwner && <LinkButton href={`${path}/bewerk`} variant="outline"><Pencil /> {t.edit}</LinkButton>}
           <ShareList {...share} />
+          {!list.canManage && (
+            <SaveListButton bookIds={list.entries.map((e) => e.bookId)} slug={list.slug} title={list.title} signedIn={signedIn} />
+          )}
           {isMember && <LeaveButton slug={list.slug} />}
         </div>
       </header>

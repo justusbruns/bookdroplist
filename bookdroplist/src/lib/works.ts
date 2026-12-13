@@ -1,7 +1,7 @@
 import 'server-only'
 import { normalizeIsbn } from './isbn'
 import { DAY, fetchJson, withParams } from './http'
-import { normalize, personName, repairTitle, sameTitle } from './text'
+import { nearWord, normalize, personName, repairTitle, sameTitle } from './text'
 import { googleBooks, googleQuery, inventaireIsbn, inventaireWorks } from './sources'
 import type { WorkCandidate } from './types'
 
@@ -85,7 +85,9 @@ export async function olResolve(title: string, author?: string): Promise<WorkCan
 function sameBook(title: string, author: string | undefined, list: WorkCandidate[]): WorkCandidate | undefined {
   const surname = author ? normalize(author).split(' ').pop() : undefined
   return list.find(
-    (c) => sameTitle(c.title, title) && (!surname || !c.author || normalize(c.author).includes(surname)),
+    (c) =>
+      sameTitle(c.title, title) &&
+      (!surname || !c.author || normalize(c.author).split(' ').some((w) => nearWord(w, surname))),
   )
 }
 
@@ -95,8 +97,10 @@ function sameBook(title: string, author: string | undefined, list: WorkCandidate
  * or stand in when Open Library does not know the book at all.
  */
 export async function resolveWork(title: string, author?: string): Promise<WorkCandidate | null> {
-  const [ol, google] = await Promise.all([olResolve(title, author), googleBooks(googleQuery(title, author), 8)])
+  const [ol, byAuthor] = await Promise.all([olResolve(title, author), googleBooks(googleQuery(title, author), 8)])
   if (ol?.coverUrl) return ol
+  // A misread author ("Lejo Siepe") finds nothing with inauthor: try the title alone
+  const google = byAuthor.length || !author ? byAuthor : await googleBooks(googleQuery(title), 8)
   // Of the editions Google knows, one with a cover first
   const withCover = (list: WorkCandidate[]) => [...list.filter((c) => c.coverUrl), ...list.filter((c) => !c.coverUrl)]
   const other =

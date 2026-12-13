@@ -1,7 +1,7 @@
 import 'server-only'
 import sharp from 'sharp'
 import { resolveWork } from './works'
-import { normalize, repairTitle } from './text'
+import { nearWord, normalize, repairTitle } from './text'
 import { streamArray } from './gemini'
 import type { RecognizedBook } from './types'
 
@@ -287,8 +287,8 @@ const titleWords = (s: string) => normalize(s).split(' ').filter((w) => w.length
 /** The share of a's title words that are also in b */
 function coverage(a: string, b: string): number {
   const wa = titleWords(a)
-  const wb = new Set(titleWords(b))
-  return wa.length ? wa.filter((w) => wb.has(w)).length / wa.length : 0
+  const wb = titleWords(b)
+  return wa.length ? wa.filter((w) => wb.some((x) => nearWord(w, x))).length / wa.length : 0
 }
 
 /**
@@ -299,11 +299,12 @@ function asRead(r: Read, key: string): RecognizedBook {
   return { ...unmatched(r, key), confidence: r.author && r.confidence >= 0.9 ? r.confidence : Math.min(r.confidence, 0.5) }
 }
 
-/** Surname-level agreement between the author read and the author found */
-function authorAgrees(read: string, found: string): boolean {
+/** Surname-level agreement between the author read and the author found, a misread letter allowed */
+export function authorAgrees(read: string, found: string): boolean {
   const a = normalize(read).split(' ').filter((w) => w.length > 2)
   const b = normalize(found)
-  return a.some((w) => b.includes(w))
+  const words = b.split(' ')
+  return a.some((w) => b.includes(w) || words.some((x) => nearWord(w, x)))
 }
 
 /**

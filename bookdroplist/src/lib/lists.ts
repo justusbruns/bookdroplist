@@ -38,6 +38,10 @@ export interface EntryView {
   mine: boolean
   /** The web page it was found on (an article, a list), if any */
   source: { url: string; title: string | null } | null
+  /** A short note by whoever keeps the list */
+  note: string | null
+  /** Open Library work, when the book was found there */
+  workId: string | null
 }
 
 /** A web page books on a list came from, with how many */
@@ -130,10 +134,12 @@ interface EntryRow {
   added_by: string | null
   source_url: string | null
   source_title: string | null
+  note: string | null
   book: {
     id: string
     title: string
     author: string | null
+    openlibrary_work_id: string | null
     cover_url: string | null
     publication_year: number | null
     description: string | null
@@ -172,7 +178,7 @@ function mapList(row: ListRow, userId: string | null): Omit<ListView, 'entries' 
 }
 
 const ENTRY_COLUMNS =
-  'id, position, created_at, added_by, source_url, source_title, book:books(id, title, author, cover_url, publication_year, description, publisher)'
+  'id, position, created_at, added_by, source_url, source_title, note, book:books(id, title, author, openlibrary_work_id, cover_url, publication_year, description, publisher)'
 
 type Person = { name: string; handle: string | null }
 
@@ -195,13 +201,15 @@ function mapEntries(rows: EntryRow[], people: Map<string, Person>, userId: strin
         addedBy: (e.added_by && people.get(e.added_by)) || null,
         mine: !!userId && e.added_by === userId,
         source: e.source_url ? { url: e.source_url, title: e.source_title } : null,
+        note: e.note,
+        workId: book.openlibrary_work_id,
       }]
     })
 }
 
 /** The fields the editor needs per book */
 export function toEditorEntry(e: EntryView): EditorEntry {
-  return { id: e.id, title: e.title, author: e.author, coverUrl: e.coverUrl }
+  return { id: e.id, title: e.title, author: e.author, coverUrl: e.coverUrl, addedAt: e.addedAt }
 }
 
 /** "12 boeken · Oost, Amsterdam": for link previews */

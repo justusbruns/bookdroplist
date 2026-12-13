@@ -42,6 +42,7 @@ export interface EditorEntry {
   title: string
   author: string
   coverUrl: string | null
+  addedAt: string
 }
 
 /** A list's short description, shown with its name: one line, like a tweet */
