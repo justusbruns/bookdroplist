@@ -3,12 +3,12 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ExternalLink, Loader2, Trash2 } from 'lucide-react'
+import { ExternalLink, Library, Loader2, Trash2 } from 'lucide-react'
 import BookCover from '../BookCover'
 import { Button } from '../ui/Button'
 import Alert from '../ui/Alert'
 import Sheet from '../ui/Sheet'
-import SaveToList from './SaveToList'
+import SaveToList, { type MyList } from './SaveToList'
 import { NoteAction, NoteBox } from './EntryNote'
 import { ActionList, ActionRow } from '../ui/ActionList'
 import type { BookItem } from './ListBooks'
@@ -33,6 +33,8 @@ const m = messages(
     no: 'Nee',
     remove: 'Weghalen',
     removeFromList: 'Uit deze lijst halen',
+    alsoOn: (n: number): string => (n === 1 ? 'Ook op je lijst ' : 'Ook op je lijsten '),
+    and: ' en ',
   },
   {
     removeFailed: 'Couldn’t remove it',
@@ -49,6 +51,8 @@ const m = messages(
     no: 'No',
     remove: 'Remove',
     removeFromList: 'Take off this list',
+    alsoOn: (n: number) => (n === 1 ? 'Also on your list ' : 'Also on your lists '),
+    and: ' and ',
   },
 )
 
@@ -67,6 +71,8 @@ export default function BookSheet({ entry, canRemove, canManage, slug, signedIn,
   const [removing, setRemoving] = useState<'ask' | 'busy' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const about = useAbout(entry.bookId)
+  const mine = useMyLists(entry.bookId, signedIn)
+  const alsoOn = (mine ?? []).filter((l) => l.has && l.slug !== slug)
   const [more, setMore] = useState(false)
   const [note, setNote] = useState(entry.note)
   const locale = useLocale()
@@ -144,6 +150,22 @@ export default function BookSheet({ entry, canRemove, canManage, slug, signedIn,
           {t.on}
           {new Date(entry.addedAt).toLocaleDateString(DATE_LOCALE[locale], { day: 'numeric', month: 'long', year: 'numeric' })}
         </p>
+        {alsoOn.length > 0 && (
+          <p className="flex items-start gap-1.5">
+            <Library className="mt-0.5 size-3.5 shrink-0" />
+            <span>
+              {t.alsoOn(alsoOn.length)}
+              {alsoOn.map((l, i) => (
+                <span key={l.slug}>
+                  {i > 0 && (i === alsoOn.length - 1 ? t.and : ', ')}
+                  <Link href={`/l/${l.slug}`} className="font-medium text-foreground hover:text-primary hover:underline">
+                    {l.title}
+                  </Link>
+                </span>
+              ))}
+            </span>
+          </p>
+        )}
         {entry.source && (
           <a
             href={entry.source.url}
@@ -165,12 +187,13 @@ export default function BookSheet({ entry, canRemove, canManage, slug, signedIn,
 
       <ActionList className="mt-4">
         {canManage && <NoteAction entryId={entry.id} note={note} onSaved={setNote} />}
-        <SaveToList bookIds={[entry.bookId]} currentSlug={slug} signedIn={signedIn} />
+        <SaveToList bookIds={[entry.bookId]} currentSlug={slug} signedIn={signedIn} initialLists={mine} />
         {canManage && (
           <SaveToList
             bookIds={[entry.bookId]}
             currentSlug={slug}
             signedIn={signedIn}
+            initialLists={mine}
             move={{
               entryId: entry.id,
               onMoved: () => {
@@ -222,4 +245,21 @@ function useAbout(bookId: string): About | null | 'loading' {
     }
   }, [bookId])
   return state?.id === bookId ? state.about : 'loading'
+}
+
+/** My lists, each saying whether this book is on it; null until known or when signed out */
+function useMyLists(bookId: string, signedIn: boolean): MyList[] | null {
+  const [state, setState] = useState<{ id: string; lists: MyList[] } | null>(null)
+  useEffect(() => {
+    if (!signedIn) return
+    let live = true
+    fetch(`/api/me/lists?book=${bookId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null)
+      .then((d: { lists: MyList[] } | null) => live && d && setState({ id: bookId, lists: d.lists }))
+    return () => {
+      live = false
+    }
+  }, [bookId, signedIn])
+  return state?.id === bookId ? state.lists : null
 }
