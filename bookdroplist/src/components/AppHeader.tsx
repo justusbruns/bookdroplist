@@ -31,7 +31,7 @@ export default async function AppHeader({ email }: { email: string | null }) {
   const t = await getT(m)
   return (
     <>
-      <header className="border-b border-border bg-card">
+      <header className="border-b border-border bg-card print:hidden">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 md:h-16 md:px-6">
           <Link
             href="/"

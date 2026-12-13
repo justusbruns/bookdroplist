@@ -7,10 +7,13 @@ import { after } from 'next/server'
 import { db } from '@/lib/api'
 import { fillCovers } from '@/lib/enrich'
 import { getSession } from '@/lib/session'
-import { describeList, getList } from '@/lib/lists'
+import { describeList, getList, readablePath } from '@/lib/lists'
 import { bookCount, hostOf } from '@/lib/text'
 import { timeAgo } from '@/lib/time'
-import ShareButton from '@/components/ShareButton'
+import ShareList from '@/components/list/ShareList'
+import PrintList from '@/components/list/PrintList'
+import QRCode from 'qrcode'
+import { siteOrigin } from '@/lib/site'
 import ListBooks from '@/components/list/ListBooks'
 import LeaveButton from '@/components/list/LeaveButton'
 import { LinkButton } from '@/components/ui/Button'
@@ -67,23 +70,29 @@ const load = cache(async function load(slug: string) {
     const missing = list.entries.filter((e) => !e.coverUrl).map((e) => e.bookId)
     if (missing.length) after(() => fillCovers(client, missing))
   }
-  return { list, signedIn: !!session }
+  const readable = list ? await readablePath(client, list) : null
+  return { list, signedIn: !!session, readable }
 })
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
-  const [{ list }, locale] = await Promise.all([load(slug), getLocale()])
+  const [{ list, readable }, locale] = await Promise.all([load(slug), getLocale()])
   if (!list) return { title: m[locale].notFound }
   const description = describeList(list, locale)
-  return { title: list.title, description, openGraph: { title: list.title, description } }
+  return {
+    title: list.title,
+    description,
+    alternates: { canonical: readable ?? `/l/${list.slug}` },
+    openGraph: { title: list.title, description, images: [`/l/${list.slug}/opengraph-image`] },
+  }
 }
 
 export default async function ListPage({ params, searchParams }: Props) {
   const { slug } = await params
   const { nieuw } = await searchParams
-  const { list, signedIn } = await load(slug)
+  const { list, signedIn, readable } = await load(slug)
   if (!list) notFound()
-  const locale = await getLocale()
+  const [locale, origin] = await Promise.all([getLocale(), siteOrigin()])
   const t = m[locale]
   // Signed in: add straight away. Not signed in on an open list: sign in first, /nieuw sends there.
   const canAdd = list.canManage || list.open
@@ -91,9 +100,22 @@ export default async function ListPage({ params, searchParams }: Props) {
 
   const path = `/l/${list.slug}`
   const updated = timeAgo(list.updatedAt ?? list.createdAt, locale)
+  // The shortest address that always works: readable for a public list, else the code
+  const shareUrl = `${origin}${readable ?? path}`
+  const qrSvg = await QRCode.toString(shareUrl, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' })
+  const share = {
+    url: shareUrl,
+    title: list.title,
+    description: list.description,
+    books: list.entries.map((e) => ({ title: e.title, author: e.author, year: e.year })),
+    qrSvg,
+    hintShorter: list.isOwner && !readable,
+  }
 
   return (
     <main className="page-main">
+      <PrintList title={list.title} description={list.description} books={share.books} url={shareUrl} qrSvg={qrSvg} />
+      <div className="print:hidden">
       {nieuw && list.isOwner && (
         <div className="mb-6 flex flex-col gap-3 rounded-xl border border-primary/20 bg-secondary p-4 sm:flex-row sm:items-center">
           <PartyPopper className="size-6 shrink-0 text-primary" />
@@ -103,7 +125,7 @@ export default async function ListPage({ params, searchParams }: Props) {
           </div>
           <div className="flex gap-2">
             <LinkButton href={`${path}/bewerk`} variant="outline" size="sm">{t.edit}</LinkButton>
-            <ShareButton path={path} title={list.title} size="sm" variant="default" />
+            <ShareList {...share} size="sm" variant="default" />
           </div>
         </div>
       )}
@@ -164,7 +186,7 @@ export default async function ListPage({ params, searchParams }: Props) {
         <div className="flex shrink-0 flex-wrap gap-2">
           {canAdd && <LinkButton href={`/nieuw?naar=${list.slug}`}><Plus /> {t.add}</LinkButton>}
           {list.isOwner && <LinkButton href={`${path}/bewerk`} variant="outline"><Pencil /> {t.edit}</LinkButton>}
-          <ShareButton path={path} title={list.title} variant="outline" />
+          <ShareList {...share} />
           {isMember && <LeaveButton slug={list.slug} />}
         </div>
       </header>
@@ -187,6 +209,7 @@ export default async function ListPage({ params, searchParams }: Props) {
       ) : (
         <ListBooks slug={list.slug} entries={list.entries} canAdd={canAdd && signedIn} canManage={list.canManage} />
       )}
+      </div>
     </main>
   )
 }
