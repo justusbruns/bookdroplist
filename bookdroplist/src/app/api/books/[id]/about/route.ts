@@ -17,8 +17,10 @@ function json(body: unknown, maxAge: number, status = 200) {
  * Wikipedia, Open Library or Google Books. Books are public, so this reads
  * without the visitor's session and the CDN keeps the answer for a month.
  */
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
+  // The reader's language: part of the address, so the CDN keeps one answer per language
+  const lang = new URL(request.url).searchParams.get('lang') === 'en' ? 'en' : 'nl'
   if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ about: null }, MONTH, 400)
   const env = supabaseEnv()
   if (!env) return json({ about: null }, 60, 500)
@@ -45,7 +47,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     author: book.author,
     olWorkId: book.openlibrary_work_id,
     qid: book.wikidata_qid,
-  }).catch(() => null)
+  }, lang).catch(() => null)
   // Nothing found yet: ask again in a day, sources grow
   return json({ about }, about ? MONTH : 86400)
 }
