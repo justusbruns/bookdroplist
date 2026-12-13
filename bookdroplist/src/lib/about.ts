@@ -93,8 +93,6 @@ interface GoogleAbout {
 
 async function googleBooks(book: BookRef): Promise<{ nl: About | null; other: About | null }> {
   const key = process.env.GOOGLE_BOOKS_API_KEY
-  const none = { nl: null, other: null }
-  if (!key) return none
   const q = [`intitle:${book.title}`, book.author ? `inauthor:${book.author}` : ''].filter(Boolean).join(' ')
   const data = await fetchJson<{ items?: GoogleAbout[] }>(
     withParams('https://www.googleapis.com/books/v1/volumes', {
@@ -102,7 +100,7 @@ async function googleBooks(book: BookRef): Promise<{ nl: About | null; other: Ab
       maxResults: '10',
       printType: 'books',
       fields: 'items(id,volumeInfo(title,authors,description,language,infoLink))',
-      key,
+      ...(key ? { key } : {}),
     }),
   )
   const surname = book.author ? normalize(book.author).split(' ').pop() : undefined
