@@ -2,14 +2,14 @@
 
 import { useState } from 'react'
 import { usePathname } from 'next/navigation'
-import { BookmarkPlus } from 'lucide-react'
+import { CopyPlus } from 'lucide-react'
 import { Button, LinkButton } from '../ui/Button'
 import Sheet from '../ui/Sheet'
 import SaveToList from './SaveToList'
 import { messages } from '@/lib/i18n'
 import { useT } from '../i18n/LocaleProvider'
 
-const m = messages({ save: 'Bewaar lijst' }, { save: 'Save list' })
+const m = messages({ save: 'Kopieer lijst' }, { save: 'Copy list' })
 
 /** Someone else's list: put all its books on a list of my own, or on a copy */
 export default function SaveListButton({ bookIds, slug, title, signedIn }: { bookIds: string[]; slug: string; title: string; signedIn: boolean }) {
@@ -20,14 +20,14 @@ export default function SaveListButton({ bookIds, slug, title, signedIn }: { boo
   if (!signedIn) {
     return (
       <LinkButton href={`/inloggen?next=${encodeURIComponent(path)}`} variant="outline">
-        <BookmarkPlus /> {t.save}
+        <CopyPlus /> {t.save}
       </LinkButton>
     )
   }
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)}>
-        <BookmarkPlus /> {t.save}
+        <CopyPlus /> {t.save}
       </Button>
       {open && (
         <Sheet label={t.save} onClose={() => setOpen(false)}>

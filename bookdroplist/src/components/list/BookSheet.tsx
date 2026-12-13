@@ -187,7 +187,7 @@ export default function BookSheet({ entry, canRemove, canManage, slug, signedIn,
 
       <ActionList className="mt-4">
         {canManage && <NoteAction entryId={entry.id} note={note} onSaved={setNote} />}
-        <SaveToList bookIds={[entry.bookId]} currentSlug={slug} signedIn={signedIn} initialLists={mine} />
+        <SaveToList bookIds={[entry.bookId]} currentSlug={slug} signedIn={signedIn} initialLists={mine} copy={canManage} />
         {canManage && (
           <SaveToList
             bookIds={[entry.bookId]}
