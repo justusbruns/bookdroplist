@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ArrowRightLeft, BookmarkPlus, Check, ChevronUp, Loader2, Plus } from 'lucide-react'
+import { ArrowRightLeft, BookmarkPlus, Check, ChevronUp, CopyPlus, Loader2, Plus } from 'lucide-react'
 import { Button } from '../ui/Button'
 import { ActionLink, ActionRow, actionRowClass } from '../ui/ActionList'
 import { api, errorText } from '@/lib/client'
@@ -13,44 +13,46 @@ import { cn } from '@/lib/cn'
 
 const m = messages(
   {
-    save: 'Bewaar op een lijst',
-    login: 'Log in om dit boek te bewaren',
+    save: 'Zet op je eigen lijst',
+    copy: 'Zet ook op een andere lijst',
+    login: 'Log in om dit boek op je lijst te zetten',
     loading: 'Je lijsten laden',
     thisList: 'deze lijst',
     newList: 'Nieuwe lijst',
     namePlaceholder: 'Naam, bijvoorbeeld Wil ik lezen',
     create: 'Maak',
-    saved: 'Bewaard',
+    saved: 'Toegevoegd',
     already: 'Staat er al op',
     hasIt: 'staat er al op',
     view: 'Bekijk',
     books: (n: number) => (n === 1 ? '1 boek' : `${n} boeken`),
-    failed: 'Bewaren lukte niet',
+    failed: 'Toevoegen lukte niet',
     move: 'Verplaats naar een andere lijst',
     moved: 'Verplaatst',
-    saveAll: (n: number) => (n === 1 ? 'Bewaar dit boek op een lijst' : `Bewaar alle ${n} boeken op een lijst`),
+    saveAll: (n: number) => (n === 1 ? 'Zet dit boek op je eigen lijst' : `Zet alle ${n} boeken op je eigen lijst`),
     savedSome: (added: number, already: number) =>
-      already ? `${added} bewaard, ${already} stonden er al` : `${added} bewaard`,
+      already ? `${added} toegevoegd, ${already} stonden er al` : `${added} toegevoegd`,
   },
   {
-    save: 'Save to a list',
-    login: 'Log in to save this book',
+    save: 'Add to your own list',
+    copy: 'Also add to another list',
+    login: 'Log in to add this book to your list',
     loading: 'Loading your lists',
     thisList: 'this list',
     newList: 'New list',
     namePlaceholder: 'Name, for example Want to read',
     create: 'Create',
-    saved: 'Saved',
+    saved: 'Added',
     already: 'Already on it',
     hasIt: 'already on it',
     view: 'View',
     books: (n: number) => (n === 1 ? '1 book' : `${n} books`),
-    failed: 'Saving failed',
+    failed: 'Adding failed',
     move: 'Move to another list',
     moved: 'Moved',
-    saveAll: (n: number) => (n === 1 ? 'Save this book to a list' : `Save all ${n} books to a list`),
+    saveAll: (n: number) => (n === 1 ? 'Add this book to your own list' : `Add all ${n} books to your own list`),
     savedSome: (added: number, already: number) =>
-      already ? `${added} saved, ${already} already there` : `${added} saved`,
+      already ? `${added} added, ${already} already there` : `${added} added`,
   },
 )
 
@@ -76,6 +78,7 @@ export default function SaveToList({
   defaultName = '',
   startOpen = false,
   initialLists = null,
+  copy = false,
 }: {
   bookIds: string[]
   currentSlug: string
@@ -87,11 +90,13 @@ export default function SaveToList({
   startOpen?: boolean
   /** My lists, when already fetched */
   initialLists?: MyList[] | null
+  /** The book is on my own list already: copy it to another of mine */
+  copy?: boolean
 }) {
   const t = useT(m)
   const many = bookIds.length > 1
   const oneBook = bookIds.length === 1 ? bookIds[0] : null
-  const label = move ? t.move : many ? t.saveAll(bookIds.length) : t.save
+  const label = move ? t.move : many ? t.saveAll(bookIds.length) : copy ? t.copy : t.save
   const path = usePathname()
   const [open, setOpen] = useState(startOpen)
   const [fetched, setLists] = useState<MyList[] | null>(null)
@@ -120,7 +125,7 @@ export default function SaveToList({
   if (!open) {
     return (
       <ActionRow onClick={() => setOpen(true)} aria-expanded={false}>
-        {move ? <ArrowRightLeft /> : <BookmarkPlus />} {label}
+        {move ? <ArrowRightLeft /> : copy ? <CopyPlus /> : <BookmarkPlus />} {label}
       </ActionRow>
     )
   }
@@ -173,11 +178,11 @@ export default function SaveToList({
     <div>
       {startOpen ? (
         <p className={actionRowClass('default', 'border-b border-border hover:bg-transparent')}>
-          {move ? <ArrowRightLeft /> : <BookmarkPlus />} {label}
+          {move ? <ArrowRightLeft /> : copy ? <CopyPlus /> : <BookmarkPlus />} {label}
         </p>
       ) : (
         <ActionRow onClick={() => setOpen(false)} aria-expanded className="border-b border-border bg-muted/40">
-          {move ? <ArrowRightLeft /> : <BookmarkPlus />} <span className="flex-1">{label}</span> <ChevronUp className="!text-muted-foreground" />
+          {move ? <ArrowRightLeft /> : copy ? <CopyPlus /> : <BookmarkPlus />} <span className="flex-1">{label}</span> <ChevronUp className="!text-muted-foreground" />
         </ActionRow>
       )}
       {!lists && !error ? (
