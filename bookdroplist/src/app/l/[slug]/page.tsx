@@ -207,7 +207,7 @@ export default async function ListPage({ params, searchParams }: Props) {
       {list.entries.length === 0 && !(canAdd && signedIn) ? (
         <div className="card p-10 text-center text-muted-foreground">{t.empty}</div>
       ) : (
-        <ListBooks slug={list.slug} entries={list.entries} canAdd={canAdd && signedIn} canManage={list.canManage} />
+        <ListBooks slug={list.slug} entries={list.entries} canAdd={canAdd && signedIn} canManage={list.canManage} signedIn={signedIn} />
       )}
       </div>
     </main>

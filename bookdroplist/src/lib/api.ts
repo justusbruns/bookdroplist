@@ -83,6 +83,18 @@ export function parseBooks(value: unknown): IncomingBook[] {
   return books
 }
 
+/**
+ * Books that are already saved, by their id (a book on another list): checked
+ * against the books table, at most 200.
+ */
+export async function savedBooks(client: SupabaseClient, value: unknown): Promise<SavedBook[]> {
+  if (!Array.isArray(value)) return []
+  const ids = [...new Set(value.filter((v): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v)))].slice(0, 200)
+  if (!ids.length) return []
+  const { data } = await client.from('books').select('id').in('id', ids)
+  return (data ?? []).map((b) => ({ bookId: b.id as string, isbn: null, source: null }))
+}
+
 interface SavedBook {
   bookId: string
   isbn: string | null

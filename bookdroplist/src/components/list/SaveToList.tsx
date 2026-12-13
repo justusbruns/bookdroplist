@@ -1,0 +1,190 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { BookmarkPlus, Check, Loader2, Plus } from 'lucide-react'
+import { Button, LinkButton } from '../ui/Button'
+import { api, errorText } from '@/lib/client'
+import { messages } from '@/lib/i18n'
+import { useT } from '../i18n/LocaleProvider'
+import { cn } from '@/lib/cn'
+
+const m = messages(
+  {
+    save: 'Bewaar op een lijst',
+    login: 'Log in om dit boek te bewaren',
+    loading: 'Je lijsten laden',
+    thisList: 'deze lijst',
+    newList: 'Nieuwe lijst',
+    namePlaceholder: 'Naam, bijvoorbeeld Wil ik lezen',
+    create: 'Maak',
+    saved: 'Bewaard',
+    already: 'Stond er al',
+    view: 'Bekijk',
+    books: (n: number) => (n === 1 ? '1 boek' : `${n} boeken`),
+    failed: 'Bewaren lukte niet',
+  },
+  {
+    save: 'Save to a list',
+    login: 'Log in to save this book',
+    loading: 'Loading your lists',
+    thisList: 'this list',
+    newList: 'New list',
+    namePlaceholder: 'Name, for example Want to read',
+    create: 'Create',
+    saved: 'Saved',
+    already: 'Already there',
+    view: 'View',
+    books: (n: number) => (n === 1 ? '1 book' : `${n} books`),
+    failed: 'Saving failed',
+  },
+)
+
+interface MyList {
+  slug: string
+  title: string
+  bookCount: number
+}
+
+type Done = Record<string, 'busy' | 'saved' | 'already'>
+
+/** Put a book on one of my lists, or on a new one: from any list, mine or someone else's */
+export default function SaveToList({ bookId, currentSlug, signedIn }: { bookId: string; currentSlug: string; signedIn: boolean }) {
+  const t = useT(m)
+  const path = usePathname()
+  const [open, setOpen] = useState(false)
+  const [lists, setLists] = useState<MyList[] | null>(null)
+  const [done, setDone] = useState<Done>({})
+  const [naming, setNaming] = useState(false)
+  const [name, setName] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!open || lists) return
+    api<{ lists: MyList[] }>('/api/me/lists')
+      .then((d) => setLists(d.lists))
+      .catch((err) => setError(errorText(err, t.failed)))
+  }, [open, lists, t.failed])
+
+  if (!signedIn) {
+    return (
+      <LinkButton href={`/inloggen?next=${encodeURIComponent(path)}`} variant="outline" className="w-full">
+        <BookmarkPlus /> {t.login}
+      </LinkButton>
+    )
+  }
+
+  if (!open) {
+    return (
+      <Button variant="outline" className="w-full" onClick={() => setOpen(true)}>
+        <BookmarkPlus /> {t.save}
+      </Button>
+    )
+  }
+
+  async function saveTo(slug: string) {
+    setError(null)
+    setDone((d) => ({ ...d, [slug]: 'busy' }))
+    try {
+      const r = await api<{ added: number }>(`/api/lists/${slug}/entries`, { method: 'POST', body: { bookIds: [bookId] } })
+      setDone((d) => ({ ...d, [slug]: r.added ? 'saved' : 'already' }))
+    } catch (err) {
+      setDone((d) => {
+        const next = { ...d }
+        delete next[slug]
+        return next
+      })
+      setError(errorText(err, t.failed))
+    }
+  }
+
+  async function create(e: React.FormEvent) {
+    e.preventDefault()
+    if (!name.trim()) return
+    setCreating(true)
+    setError(null)
+    try {
+      const r = await api<{ slug: string }>('/api/lists', { method: 'POST', body: { title: name.trim(), bookIds: [bookId] } })
+      setLists((l) => [{ slug: r.slug, title: name.trim(), bookCount: 1 }, ...(l ?? [])])
+      setDone((d) => ({ ...d, [r.slug]: 'saved' }))
+      setNaming(false)
+      setName('')
+    } catch (err) {
+      setError(errorText(err, t.failed))
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  return (
+    <div className="rounded-xl border border-border">
+      <p className="flex items-center gap-2 border-b border-border px-3 py-2.5 text-sm font-medium">
+        <BookmarkPlus className="size-4 text-primary" /> {t.save}
+      </p>
+      {!lists && !error ? (
+        <p className="flex items-center gap-2 px-3 py-3 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" /> {t.loading}
+        </p>
+      ) : (
+        <ul className="max-h-56 divide-y divide-border overflow-auto">
+          {(lists ?? []).map((l) => {
+            const state = done[l.slug]
+            const here = l.slug === currentSlug
+            return (
+              <li key={l.slug} className="flex items-center gap-2 px-3 py-2">
+                <button
+                  type="button"
+                  disabled={here || !!state}
+                  onClick={() => saveTo(l.slug)}
+                  className={cn(
+                    'flex min-w-0 flex-1 items-baseline gap-2 rounded text-left text-sm',
+                    !here && !state && 'hover:text-primary',
+                    here && 'text-muted-foreground',
+                  )}
+                >
+                  <span className="truncate font-medium">{l.title}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{here ? t.thisList : t.books(l.bookCount)}</span>
+                </button>
+                {state === 'busy' && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
+                {(state === 'saved' || state === 'already') && (
+                  <span className="flex shrink-0 items-center gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1 text-success">
+                      <Check className="size-3.5" /> {state === 'saved' ? t.saved : t.already}
+                    </span>
+                    <Link href={`/l/${l.slug}`} className="font-medium text-primary hover:underline">
+                      {t.view}
+                    </Link>
+                  </span>
+                )}
+              </li>
+            )
+          })}
+          <li className="px-3 py-2">
+            {naming ? (
+              <form onSubmit={create} className="flex gap-2">
+                <input
+                  autoFocus
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={t.namePlaceholder}
+                  maxLength={120}
+                  className="input h-9 flex-1 text-sm"
+                />
+                <Button type="submit" size="sm" disabled={creating || !name.trim()}>
+                  {creating ? <Loader2 className="animate-spin" /> : null} {t.create}
+                </Button>
+              </form>
+            ) : (
+              <button type="button" onClick={() => setNaming(true)} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+                <Plus className="size-4" /> {t.newList}
+              </button>
+            )}
+          </li>
+        </ul>
+      )}
+      {error && <p className="border-t border-border px-3 py-2 text-sm text-destructive">{error}</p>}
+    </div>
+  )
+}
