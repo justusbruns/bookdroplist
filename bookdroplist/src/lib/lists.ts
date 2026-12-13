@@ -416,6 +416,13 @@ export async function readablePath(db: Db, list: Pick<ListView, 'slug' | 'isPubl
   return name ? `/${handle}/${name}` : null
 }
 
+/** A list's code by the long code it had before short codes, or null */
+export async function slugByLegacy(db: Db, legacy: string): Promise<string | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(legacy)) return null
+  const { data } = await db.from('lists').select('share_url').eq('legacy_share_url', legacy.toLowerCase()).maybeSingle<{ share_url: string }>()
+  return data?.share_url ?? null
+}
+
 /** The share slug of an owner's public list by its readable name, or null */
 export async function slugByName(db: Db, ownerId: string, name: string): Promise<string | null> {
   for (const [slug, n] of await publicNames(db, ownerId)) if (n === name) return slug
