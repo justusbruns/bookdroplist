@@ -20,7 +20,12 @@ export function coverSrc(url: string): string {
   try {
     const u = new URL(url)
     if (!isCoverHost(u.hostname)) return url
-    return `/api/cover?u=${encodeURIComponent(url)}`
+    // Google's thumbnail is 128px wide: ask for a sharper one (zoom=0 would
+    // give an "image not available" picture instead)
+    if (u.hostname === 'books.google.com' && u.searchParams.get('zoom') === '1' && !u.searchParams.has('fife')) {
+      u.searchParams.set('fife', 'w600')
+    }
+    return `/api/cover?u=${encodeURIComponent(u.toString())}`
   } catch {
     return url
   }

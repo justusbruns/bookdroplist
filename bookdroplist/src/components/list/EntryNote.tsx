@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2, MessageSquareText, Pencil } from 'lucide-react'
 import { Button } from '../ui/Button'
+import { ActionRow } from '../ui/ActionList'
 import { api, errorText } from '@/lib/client'
 import { messages } from '@/lib/i18n'
 import { useT } from '../i18n/LocaleProvider'
@@ -29,11 +30,21 @@ const m = messages(
   },
 )
 
-/** A book's note on this list: shown to everyone, written by whoever keeps the list */
-export default function EntryNote({ entryId, initial, canEdit }: { entryId: string; initial: string | null; canEdit: boolean }) {
+/** The note shown above the actions */
+export function NoteBox({ note }: { note: string | null }) {
+  if (!note) return null
+  return (
+    <div className="mt-4 flex items-start gap-3 rounded-xl bg-secondary px-4 py-3 text-sm">
+      <MessageSquareText className="mt-0.5 size-4 shrink-0 text-primary" />
+      <p className="flex-1 whitespace-pre-line">{note}</p>
+    </div>
+  )
+}
+
+/** The action row that adds or edits the note; it opens into a form in place */
+export function NoteAction({ entryId, note, onSaved }: { entryId: string; note: string | null; onSaved: (note: string | null) => void }) {
   const t = useT(m)
   const router = useRouter()
-  const [note, setNote] = useState(initial)
   const [draft, setDraft] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -45,7 +56,7 @@ export default function EntryNote({ entryId, initial, canEdit }: { entryId: stri
     setError(null)
     try {
       const r = await api<{ note: string | null }>(`/api/entries/${entryId}`, { method: 'PATCH', body: { note: draft } })
-      setNote(r.note)
+      onSaved(r.note)
       setDraft(null)
       router.refresh()
     } catch (err) {
@@ -55,48 +66,34 @@ export default function EntryNote({ entryId, initial, canEdit }: { entryId: stri
     }
   }
 
-  if (draft !== null) {
+  if (draft === null) {
     return (
-      <form onSubmit={save} className="mt-4 space-y-2">
-        <textarea
-          autoFocus
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          maxLength={NOTE_MAX}
-          rows={2}
-          placeholder={t.placeholder}
-          className="input h-auto min-h-16 resize-none py-2 text-sm"
-        />
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setDraft(null)} disabled={busy}>
-            {t.cancel}
-          </Button>
-          <Button type="submit" size="sm" disabled={busy}>
-            {busy && <Loader2 className="animate-spin" />} {t.save}
-          </Button>
-        </div>
-      </form>
+      <ActionRow onClick={() => setDraft(note ?? '')}>
+        {note ? <Pencil /> : <MessageSquareText />} {note ? t.edit : t.add}
+      </ActionRow>
     )
   }
 
-  if (note) {
-    return (
-      <div className="mt-4 flex items-start gap-2 rounded-xl bg-secondary px-3 py-2.5 text-sm">
-        <MessageSquareText className="mt-0.5 size-4 shrink-0 text-primary" />
-        <p className="flex-1 whitespace-pre-line">{note}</p>
-        {canEdit && (
-          <button type="button" onClick={() => setDraft(note)} aria-label={t.edit} title={t.edit} className="rounded p-0.5 text-muted-foreground hover:text-foreground">
-            <Pencil className="size-3.5" />
-          </button>
-        )}
+  return (
+    <form onSubmit={save} className="space-y-2 p-3">
+      <textarea
+        autoFocus
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        maxLength={NOTE_MAX}
+        rows={2}
+        placeholder={t.placeholder}
+        className="input h-auto min-h-16 resize-none py-2 text-sm"
+      />
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" size="sm" onClick={() => setDraft(null)} disabled={busy}>
+          {t.cancel}
+        </Button>
+        <Button type="submit" size="sm" disabled={busy}>
+          {busy && <Loader2 className="animate-spin" />} {t.save}
+        </Button>
       </div>
-    )
-  }
-
-  return canEdit ? (
-    <button type="button" onClick={() => setDraft('')} className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
-      <MessageSquareText className="size-4" /> {t.add}
-    </button>
-  ) : null
+    </form>
+  )
 }
