@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { db } from '@/lib/api'
 import { checkHandle } from '@/lib/handle'
 import { slugByName } from '@/lib/lists'
-import ListPage, { generateMetadata as listMetadata } from '../../l/[slug]/page'
+import { ListView, listMetadata } from '../../l/[slug]/view'
 
 // The readable address of a public list, /justus/kookboeken: the same page as /l/<code>
 
@@ -19,16 +19,17 @@ const resolve = cache(async (rawHandle: string, rawName: string): Promise<string
   return slugByName(client, data.id, decodeURIComponent(rawName).toLowerCase())
 })
 
-export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { handle, list } = await params
   const slug = await resolve(handle, list)
   if (!slug) return {}
-  return listMetadata({ params: Promise.resolve({ slug }), searchParams })
+  return listMetadata(slug)
 }
 
 export default async function ReadableListPage({ params, searchParams }: Props) {
   const { handle, list } = await params
   const slug = await resolve(handle, list)
   if (!slug) notFound()
-  return ListPage({ params: Promise.resolve({ slug }), searchParams })
+  const { nieuw } = await searchParams
+  return <ListView slug={slug} nieuw={nieuw} />
 }

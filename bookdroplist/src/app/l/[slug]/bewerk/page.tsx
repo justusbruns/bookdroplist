@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { db } from '@/lib/api'
 import { getSession } from '@/lib/session'
-import { getList, toEditorEntry } from '@/lib/lists'
+import { getList, slugByLegacy, toEditorEntry } from '@/lib/lists'
 import ListEditor from '@/components/list/ListEditor'
 import TeamSection from '@/components/list/editor/TeamSection'
 import type { Metadata } from 'next'
@@ -25,7 +25,11 @@ export default async function EditPage({ params }: { params: Promise<{ slug: str
   if (!session) redirect(`/inloggen?next=${encodeURIComponent(`/l/${slug}/bewerk`)}`)
   const client = await db()
   const list = await getList(client, slug, session.userId)
-  if (!list) notFound()
+  if (!list) {
+    const now = await slugByLegacy(client, slug)
+    if (now) redirect(`/l/${now}/bewerk`)
+    notFound()
+  }
   if (!list.isOwner) redirect(`/l/${slug}`)
   const t = await getT(m)
   const { data: invite } = await client.from('list_invites').select('token').eq('list_id', list.id).maybeSingle<{ token: string }>()
