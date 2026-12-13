@@ -9,6 +9,7 @@ import { Button } from '../ui/Button'
 import Alert from '../ui/Alert'
 import Sheet from '../ui/Sheet'
 import SaveToList from './SaveToList'
+import EntryNote from './EntryNote'
 import type { BookItem } from './ListBooks'
 import { api, errorText } from '@/lib/client'
 import { hostOf } from '@/lib/text'
@@ -51,9 +52,11 @@ const m = messages(
 )
 
 /** One book, larger; who keeps the list, or added the book, can take it off */
-export default function BookSheet({ entry, canRemove, slug, signedIn, onClose }: {
+export default function BookSheet({ entry, canRemove, canManage, slug, signedIn, onClose }: {
   entry: BookItem
   canRemove: boolean
+  /** Owner or member: notes and moving */
+  canManage: boolean
   /** The list this book is shown on */
   slug: string
   signedIn: boolean
@@ -156,8 +159,25 @@ export default function BookSheet({ entry, canRemove, slug, signedIn, onClose }:
         )}
       </div>
 
-      <div className="mt-4">
-        <SaveToList bookId={entry.bookId} currentSlug={slug} signedIn={signedIn} />
+      <EntryNote key={entry.id} entryId={entry.id} initial={entry.note} canEdit={canManage} />
+
+      <div className="mt-4 space-y-2">
+        <SaveToList key={`save-${entry.id}`} bookIds={[entry.bookId]} currentSlug={slug} signedIn={signedIn} />
+        {canManage && (
+          <SaveToList
+            key={`move-${entry.id}`}
+            bookIds={[entry.bookId]}
+            currentSlug={slug}
+            signedIn={signedIn}
+            move={{
+              entryId: entry.id,
+              onMoved: () => {
+                onClose()
+                router.refresh()
+              },
+            }}
+          />
+        )}
       </div>
 
       {error && <Alert className="mt-4">{error}</Alert>}

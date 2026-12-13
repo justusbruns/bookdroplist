@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BookmarkPlus, Check, Loader2, Plus } from 'lucide-react'
+import { ArrowRightLeft, BookmarkPlus, Check, Loader2, Plus } from 'lucide-react'
 import { Button, LinkButton } from '../ui/Button'
 import { api, errorText } from '@/lib/client'
 import { messages } from '@/lib/i18n'
@@ -24,6 +24,11 @@ const m = messages(
     view: 'Bekijk',
     books: (n: number) => (n === 1 ? '1 boek' : `${n} boeken`),
     failed: 'Bewaren lukte niet',
+    move: 'Verplaats naar een andere lijst',
+    moved: 'Verplaatst',
+    saveAll: (n: number) => (n === 1 ? 'Bewaar dit boek op een lijst' : `Bewaar alle ${n} boeken op een lijst`),
+    savedSome: (added: number, already: number) =>
+      already ? `${added} bewaard, ${already} stonden er al` : `${added} bewaard`,
   },
   {
     save: 'Save to a list',
@@ -38,6 +43,11 @@ const m = messages(
     view: 'View',
     books: (n: number) => (n === 1 ? '1 book' : `${n} books`),
     failed: 'Saving failed',
+    move: 'Move to another list',
+    moved: 'Moved',
+    saveAll: (n: number) => (n === 1 ? 'Save this book to a list' : `Save all ${n} books to a list`),
+    savedSome: (added: number, already: number) =>
+      already ? `${added} saved, ${already} already there` : `${added} saved`,
   },
 )
 
@@ -47,17 +57,38 @@ interface MyList {
   bookCount: number
 }
 
-type Done = Record<string, 'busy' | 'saved' | 'already'>
+type Done = Record<string, 'busy' | 'saved' | 'already' | { added: number; already: number }>
 
-/** Put a book on one of my lists, or on a new one: from any list, mine or someone else's */
-export default function SaveToList({ bookId, currentSlug, signedIn }: { bookId: string; currentSlug: string; signedIn: boolean }) {
+/**
+ * Put books on one of my lists, or on a new one: one book from any list, a
+ * whole list at once, or (move) a book off this list onto another.
+ */
+export default function SaveToList({
+  bookIds,
+  currentSlug,
+  signedIn,
+  move,
+  defaultName = '',
+  startOpen = false,
+}: {
+  bookIds: string[]
+  currentSlug: string
+  signedIn: boolean
+  /** Move instead of save: the entry on this list goes once the book is on the other */
+  move?: { entryId: string; onMoved: () => void }
+  /** For a new list: the name to start from */
+  defaultName?: string
+  startOpen?: boolean
+}) {
   const t = useT(m)
+  const many = bookIds.length > 1
+  const label = move ? t.move : many ? t.saveAll(bookIds.length) : t.save
   const path = usePathname()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(startOpen)
   const [lists, setLists] = useState<MyList[] | null>(null)
   const [done, setDone] = useState<Done>({})
   const [naming, setNaming] = useState(false)
-  const [name, setName] = useState('')
+  const [name, setName] = useState(defaultName)
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -78,8 +109,8 @@ export default function SaveToList({ bookId, currentSlug, signedIn }: { bookId: 
 
   if (!open) {
     return (
-      <Button variant="outline" className="w-full" onClick={() => setOpen(true)}>
-        <BookmarkPlus /> {t.save}
+      <Button variant={move ? 'ghost' : 'outline'} className="w-full" onClick={() => setOpen(true)}>
+        {move ? <ArrowRightLeft /> : <BookmarkPlus />} {label}
       </Button>
     )
   }
@@ -88,8 +119,13 @@ export default function SaveToList({ bookId, currentSlug, signedIn }: { bookId: 
     setError(null)
     setDone((d) => ({ ...d, [slug]: 'busy' }))
     try {
-      const r = await api<{ added: number }>(`/api/lists/${slug}/entries`, { method: 'POST', body: { bookIds: [bookId] } })
-      setDone((d) => ({ ...d, [slug]: r.added ? 'saved' : 'already' }))
+      const r = await api<{ added: number; already: number }>(`/api/lists/${slug}/entries`, { method: 'POST', body: { bookIds } })
+      if (move) {
+        await api(`/api/entries/${move.entryId}`, { method: 'DELETE' })
+        move.onMoved()
+        return
+      }
+      setDone((d) => ({ ...d, [slug]: many ? r : r.added ? 'saved' : 'already' }))
     } catch (err) {
       setDone((d) => {
         const next = { ...d }
@@ -106,9 +142,14 @@ export default function SaveToList({ bookId, currentSlug, signedIn }: { bookId: 
     setCreating(true)
     setError(null)
     try {
-      const r = await api<{ slug: string }>('/api/lists', { method: 'POST', body: { title: name.trim(), bookIds: [bookId] } })
-      setLists((l) => [{ slug: r.slug, title: name.trim(), bookCount: 1 }, ...(l ?? [])])
-      setDone((d) => ({ ...d, [r.slug]: 'saved' }))
+      const r = await api<{ slug: string; count: number }>('/api/lists', { method: 'POST', body: { title: name.trim(), bookIds } })
+      if (move) {
+        await api(`/api/entries/${move.entryId}`, { method: 'DELETE' })
+        move.onMoved()
+        return
+      }
+      setLists((l) => [{ slug: r.slug, title: name.trim(), bookCount: r.count }, ...(l ?? [])])
+      setDone((d) => ({ ...d, [r.slug]: many ? { added: r.count, already: 0 } : 'saved' }))
       setNaming(false)
       setName('')
     } catch (err) {
@@ -121,7 +162,7 @@ export default function SaveToList({ bookId, currentSlug, signedIn }: { bookId: 
   return (
     <div className="rounded-xl border border-border">
       <p className="flex items-center gap-2 border-b border-border px-3 py-2.5 text-sm font-medium">
-        <BookmarkPlus className="size-4 text-primary" /> {t.save}
+        {move ? <ArrowRightLeft className="size-4 text-primary" /> : <BookmarkPlus className="size-4 text-primary" />} {label}
       </p>
       {!lists && !error ? (
         <p className="flex items-center gap-2 px-3 py-3 text-sm text-muted-foreground">
@@ -148,10 +189,11 @@ export default function SaveToList({ bookId, currentSlug, signedIn }: { bookId: 
                   <span className="shrink-0 text-xs text-muted-foreground">{here ? t.thisList : t.books(l.bookCount)}</span>
                 </button>
                 {state === 'busy' && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
-                {(state === 'saved' || state === 'already') && (
+                {state && state !== 'busy' && (
                   <span className="flex shrink-0 items-center gap-2 text-xs">
                     <span className="inline-flex items-center gap-1 text-success">
-                      <Check className="size-3.5" /> {state === 'saved' ? t.saved : t.already}
+                      <Check className="size-3.5" />{' '}
+                      {state === 'saved' ? t.saved : state === 'already' ? t.already : t.savedSome(state.added, state.already)}
                     </span>
                     <Link href={`/l/${l.slug}`} className="font-medium text-primary hover:underline">
                       {t.view}

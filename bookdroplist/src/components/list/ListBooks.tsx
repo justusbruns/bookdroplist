@@ -17,6 +17,7 @@ export interface BookItem {
   addedBy: { name: string; handle: string | null } | null
   source: { url: string; title: string | null } | null
   mine: boolean
+  note: string | null
 }
 
 /**
@@ -42,6 +43,7 @@ export default function ListBooks({ slug, entries, canAdd, canManage, signedIn }
               <BookCover title={e.title} author={e.author} coverUrl={e.coverUrl} />
               <p className="mt-3 line-clamp-2 text-sm font-medium leading-snug group-hover:text-primary">{e.title}</p>
               {e.author && <p className="line-clamp-1 text-xs text-muted-foreground">{e.author}</p>}
+              {e.note && <p className="mt-1 line-clamp-2 text-xs italic text-primary">“{e.note}”</p>}
             </button>
           </li>
         ))}
@@ -51,7 +53,7 @@ export default function ListBooks({ slug, entries, canAdd, canManage, signedIn }
           </li>
         )}
       </ul>
-      {open && <BookSheet entry={open} canRemove={canManage || open.mine} slug={slug} signedIn={signedIn} onClose={() => setOpen(null)} />}
+      {open && <BookSheet entry={open} canRemove={canManage || open.mine} canManage={canManage} slug={slug} signedIn={signedIn} onClose={() => setOpen(null)} />}
     </>
   )
 }

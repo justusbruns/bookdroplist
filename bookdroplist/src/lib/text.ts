@@ -64,3 +64,30 @@ export function hostOf(url: string): string {
 export function personName(name: string | null | undefined): string {
   return (name ?? '').replace(/\s*\([^()]*\)\s*$/, '').trim()
 }
+
+/**
+ * The same word, allowing one misread letter in words of five letters or more
+ * ("Kahnemann", "Vreemdelinq"): a letter wrong, missing or extra.
+ */
+export function nearWord(a: string, b: string): boolean {
+  if (a === b) return true
+  if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false
+  let i = 0
+  let j = 0
+  let edits = 0
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i++
+      j++
+      continue
+    }
+    if (++edits > 1) return false
+    if (a.length > b.length) i++
+    else if (b.length > a.length) j++
+    else {
+      i++
+      j++
+    }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1
+}

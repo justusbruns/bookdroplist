@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { Trash2 } from 'lucide-react'
 import { Button, LinkButton } from '../ui/Button'
@@ -61,6 +61,21 @@ export default function ListEditor({ list, entries: initial, children }: {
     }
   }
 
+  // The new order shows at once and is saved in the background; a failure puts the old one back
+  // Saves run one after another, so quick clicks land in the order they were made
+  const saving = useRef<Promise<unknown>>(Promise.resolve())
+  function reorder(next: EditorEntry[]) {
+    const before = entries
+    setEntries(next)
+    setError(null)
+    saving.current = saving.current.then(() =>
+      api(`/api/lists/${list.slug}/order`, { method: 'PUT', body: { ids: next.map((e) => e.id) } }).catch((err) => {
+        setEntries(before)
+        setError(errorText(err, t.error))
+      }),
+    )
+  }
+
   async function deleteList() {
     if (!confirm(t.confirmDelete)) return
     try {
@@ -86,7 +101,7 @@ export default function ListEditor({ list, entries: initial, children }: {
       />
       {children}
 
-      <EntryList entries={entries} onRemove={removeEntry} />
+      <EntryList entries={entries} onRemove={removeEntry} onReorder={reorder} />
 
       <div className="flex flex-col-reverse gap-3 border-t pt-6 sm:flex-row sm:justify-between">
         <Button variant="ghost" onClick={deleteList} className="text-destructive hover:bg-destructive/10 hover:text-destructive">
