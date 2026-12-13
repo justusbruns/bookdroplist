@@ -336,3 +336,20 @@
   .camera-flash, .catch-in, .add-menu-backdrop, .add-menu-item { animation: none; }
   .camera-flash { opacity: 0; }
 }
+
+/* Printing a list: only its paper version (PrintList), black on white */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    padding: 0 !important;
+  }
+  .page-main {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+}

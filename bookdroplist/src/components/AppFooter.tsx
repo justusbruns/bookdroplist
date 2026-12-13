@@ -66,7 +66,7 @@ function FooterLink({ href, children }: { href: string; children: React.ReactNod
 export default async function AppFooter({ signedIn }: { signedIn: boolean }) {
   const t = await getT(m)
   return (
-    <footer className="mt-auto border-t border-border bg-muted/40">
+    <footer className="mt-auto border-t border-border bg-muted/40 print:hidden">
       <div className="mx-auto max-w-6xl px-4 pt-10 pb-6 md:px-6 md:pt-12">
         <div className="grid grid-cols-2 gap-8 lg:grid-cols-[2fr_1fr_1fr_1.3fr]">
           <div className="col-span-2 max-w-sm lg:col-span-1">

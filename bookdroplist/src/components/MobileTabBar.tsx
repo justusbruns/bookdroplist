@@ -120,7 +120,7 @@ export default function MobileTabBar({ email }: { email: string | null }) {
 
       <nav
         aria-label={t.menu}
-        className="fixed left-1/2 z-50 flex -translate-x-1/2 items-center gap-6 rounded-full border border-border bg-card/90 px-6 py-1 shadow-lg backdrop-blur-md md:hidden"
+        className="fixed left-1/2 z-50 flex -translate-x-1/2 items-center gap-6 rounded-full print:hidden border border-border bg-card/90 px-6 py-1 shadow-lg backdrop-blur-md md:hidden"
         style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
       >
         <Link

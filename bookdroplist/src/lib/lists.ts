@@ -357,3 +357,59 @@ export function newSlug(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(10))
   return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('')
 }
+
+/** "Kookboeken 2026!" → "kookboeken-2026": a list's name in its readable address */
+export function nameSlug(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .replace(/ß/g, 'ss')
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60)
+      .replace(/-+$/, '') || 'lijst'
+  )
+}
+
+/**
+ * The readable names of an owner's public lists, by share slug. The same name
+ * twice: the older list keeps it, the next gets -2, -3 …
+ */
+async function publicNames(db: Db, ownerId: string): Promise<Map<string, string>> {
+  const { data } = await db
+    .from('lists')
+    .select('share_url, name')
+    .eq('user_id', ownerId)
+    .eq('is_public', true)
+    .order('created_at')
+    .returns<{ share_url: string; name: string }[]>()
+  const taken = new Map<string, number>()
+  const names = new Map<string, string>()
+  for (const l of data ?? []) {
+    const base = nameSlug(l.name)
+    const n = (taken.get(base) ?? 0) + 1
+    taken.set(base, n)
+    names.set(l.share_url, n === 1 ? base : `${base}-${n}`)
+  }
+  return names
+}
+
+/**
+ * A short readable address for a public list of someone with a page:
+ * /justus/kookboeken. Lists that are not public keep /l/<code> only, so
+ * their address cannot be guessed.
+ */
+export async function readablePath(db: Db, list: Pick<ListView, 'slug' | 'isPublic' | 'ownerId' | 'team'>): Promise<string | null> {
+  const handle = list.team.find((m) => m.isOwner)?.handle
+  if (!list.isPublic || !list.ownerId || !handle) return null
+  const name = (await publicNames(db, list.ownerId)).get(list.slug)
+  return name ? `/${handle}/${name}` : null
+}
+
+/** The share slug of an owner's public list by its readable name, or null */
+export async function slugByName(db: Db, ownerId: string, name: string): Promise<string | null> {
+  for (const [slug, n] of await publicNames(db, ownerId)) if (n === name) return slug
+  return null
+}
