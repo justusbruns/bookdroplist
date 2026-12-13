@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import GeneratedBookCover from './GeneratedBookCover'
 import { cn } from '@/lib/cn'
 import { coverSrc } from '@/lib/cover'
@@ -33,6 +33,14 @@ export default function BookCover({
   const t = useT(m)
   const [failed, setFailed] = useState(false)
   const showImage = !!coverUrl && !failed
+  const img = useRef<HTMLImageElement>(null)
+
+  // An image that failed or finished before the page came alive missed onError
+  // and onLoad: check it once now
+  useEffect(() => {
+    const el = img.current
+    if (el?.complete && el.naturalWidth < 10) setFailed(true)
+  }, [coverUrl])
 
   return (
     <div className={cn('book-perspective', className)}>
@@ -40,6 +48,7 @@ export default function BookCover({
         {showImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
+            ref={img}
             src={coverSrc(coverUrl!)}
             alt={t.coverOf(title)}
             loading="lazy"

@@ -13,6 +13,17 @@ const FIELDS = 'key,title,author_name,cover_i,first_publish_year'
 
 const coverById = (id: number) => `https://covers.openlibrary.org/b/id/${id}-M.jpg`
 const coverByIsbn = (isbn: string) => `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false`
+
+/** Open Library's cover for an ISBN, only when it has one (it answers 404 otherwise) */
+async function isbnCover(isbn: string): Promise<string | null> {
+  const url = coverByIsbn(isbn)
+  try {
+    const res = await fetch(url, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(4000) })
+    return res.status < 400 ? url : null
+  } catch {
+    return null
+  }
+}
 const yearIn = (s?: string) => {
   const y = s?.match(/\d{4}/)?.[0]
   return y ? Number(y) : null
@@ -188,5 +199,5 @@ export async function lookupIsbn(input: string): Promise<WorkCandidate | null> {
       : google
         ? { ...google, isbn }
         : await inventaireIsbn(isbn)
-  return found && { ...found, coverUrl: found.coverUrl ?? google?.coverUrl ?? coverByIsbn(isbn) }
+  return found && { ...found, coverUrl: found.coverUrl ?? google?.coverUrl ?? (await isbnCover(isbn)) }
 }
