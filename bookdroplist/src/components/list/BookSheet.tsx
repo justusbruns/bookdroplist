@@ -8,6 +8,7 @@ import BookCover from '../BookCover'
 import { Button } from '../ui/Button'
 import Alert from '../ui/Alert'
 import Sheet from '../ui/Sheet'
+import SaveToList from './SaveToList'
 import type { BookItem } from './ListBooks'
 import { api, errorText } from '@/lib/client'
 import { hostOf } from '@/lib/text'
@@ -50,7 +51,14 @@ const m = messages(
 )
 
 /** One book, larger; who keeps the list, or added the book, can take it off */
-export default function BookSheet({ entry, canRemove, onClose }: { entry: BookItem; canRemove: boolean; onClose: () => void }) {
+export default function BookSheet({ entry, canRemove, slug, signedIn, onClose }: {
+  entry: BookItem
+  canRemove: boolean
+  /** The list this book is shown on */
+  slug: string
+  signedIn: boolean
+  onClose: () => void
+}) {
   const router = useRouter()
   const [removing, setRemoving] = useState<'ask' | 'busy' | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -146,6 +154,10 @@ export default function BookSheet({ entry, canRemove, onClose }: { entry: BookIt
             {entry.source.title && <span className="shrink-0 opacity-70">· {hostOf(entry.source.url)}</span>}
           </a>
         )}
+      </div>
+
+      <div className="mt-4">
+        <SaveToList bookId={entry.bookId} currentSlug={slug} signedIn={signedIn} />
       </div>
 
       {error && <Alert className="mt-4">{error}</Alert>}

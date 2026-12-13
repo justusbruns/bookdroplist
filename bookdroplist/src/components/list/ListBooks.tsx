@@ -23,12 +23,13 @@ export interface BookItem {
  * The covers grid of a list, with a sheet per book. Whoever may add books
  * gets an empty book with a plus at the end to add one quickly.
  */
-export default function ListBooks({ slug, entries, canAdd, canManage }: {
+export default function ListBooks({ slug, entries, canAdd, canManage, signedIn }: {
   slug: string
   entries: BookItem[]
   canAdd: boolean
   /** Owner or member: may take off any book */
   canManage: boolean
+  signedIn: boolean
 }) {
   const [open, setOpen] = useState<BookItem | null>(null)
 
@@ -50,7 +51,7 @@ export default function ListBooks({ slug, entries, canAdd, canManage }: {
           </li>
         )}
       </ul>
-      {open && <BookSheet entry={open} canRemove={canManage || open.mine} onClose={() => setOpen(null)} />}
+      {open && <BookSheet entry={open} canRemove={canManage || open.mine} slug={slug} signedIn={signedIn} onClose={() => setOpen(null)} />}
     </>
   )
 }
