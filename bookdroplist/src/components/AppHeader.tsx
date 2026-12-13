@@ -12,7 +12,7 @@ const m = messages(
     menu: 'Menu',
     library: 'Bibliotheek',
     add: 'Boeken toevoegen',
-    profile: 'Profiel',
+    profile: 'Mijn profiel',
     login: 'Inloggen',
   },
   {
@@ -20,12 +20,12 @@ const m = messages(
     menu: 'Menu',
     library: 'Library',
     add: 'Add books',
-    profile: 'Profile',
+    profile: 'My profile',
     login: 'Log in',
   },
 )
 
-/** Top bar, scrolls with the page: logo + wordmark; on desktop the library on the left, adding and the profile on the right. On phones the menu is the floating tab bar. */
+/** Top bar, scrolls with the page: logo + wordmark on the left; on desktop the menu on the right, adding books last. On phones the menu is the floating tab bar. */
 export default async function AppHeader({ email }: { email: string | null }) {
   const signedIn = !!email
   const t = await getT(m)
@@ -42,30 +42,24 @@ export default async function AppHeader({ email }: { email: string | null }) {
             Leesplank
           </Link>
 
-          <nav className="hidden items-center gap-1 md:ml-4 md:flex" aria-label={t.menu}>
+          {/* Desktop, right to left: add books, profile, library */}
+          <nav className="hidden items-center gap-1 md:ml-auto md:flex" aria-label={t.menu}>
             <LinkButton href={signedIn ? '/' : '/ontdek'} variant="ghost">
               <Library /> {t.library}
             </LinkButton>
-          </nav>
-          <div className="hidden items-center gap-2 md:ml-auto md:flex">
-            <LinkButton href="/nieuw">
-              <Plus /> {t.add}
-            </LinkButton>
             {signedIn ? (
-              <Link
-                href="/profiel"
-                aria-label={t.profile}
-                title={t.profile}
-                className="grid size-11 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <User className="size-7 text-muted-foreground transition-colors hover:text-foreground" strokeWidth={1.6} />
-              </Link>
+              <LinkButton href="/profiel" variant="ghost">
+                <User /> {t.profile}
+              </LinkButton>
             ) : (
               <LinkButton href="/inloggen" variant="ghost">
                 <LogIn /> {t.login}
               </LinkButton>
             )}
-          </div>
+            <LinkButton href="/nieuw" className="ml-2">
+              <Plus /> {t.add}
+            </LinkButton>
+          </nav>
         </div>
       </header>
       <MobileTabBar email={email} />
