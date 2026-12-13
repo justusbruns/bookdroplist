@@ -21,7 +21,8 @@ const m = messages(
     namePlaceholder: 'Naam, bijvoorbeeld Wil ik lezen',
     create: 'Maak',
     saved: 'Bewaard',
-    already: 'Stond er al',
+    already: 'Staat er al op',
+    hasIt: 'staat er al op',
     view: 'Bekijk',
     books: (n: number) => (n === 1 ? '1 boek' : `${n} boeken`),
     failed: 'Bewaren lukte niet',
@@ -40,7 +41,8 @@ const m = messages(
     namePlaceholder: 'Name, for example Want to read',
     create: 'Create',
     saved: 'Saved',
-    already: 'Already there',
+    already: 'Already on it',
+    hasIt: 'already on it',
     view: 'View',
     books: (n: number) => (n === 1 ? '1 book' : `${n} books`),
     failed: 'Saving failed',
@@ -52,10 +54,12 @@ const m = messages(
   },
 )
 
-interface MyList {
+export interface MyList {
   slug: string
   title: string
   bookCount: number
+  /** With one book: it is on this list already */
+  has?: boolean
 }
 
 type Done = Record<string, 'busy' | 'saved' | 'already' | { added: number; already: number }>
@@ -71,6 +75,7 @@ export default function SaveToList({
   move,
   defaultName = '',
   startOpen = false,
+  initialLists = null,
 }: {
   bookIds: string[]
   currentSlug: string
@@ -80,13 +85,17 @@ export default function SaveToList({
   /** For a new list: the name to start from */
   defaultName?: string
   startOpen?: boolean
+  /** My lists, when already fetched */
+  initialLists?: MyList[] | null
 }) {
   const t = useT(m)
   const many = bookIds.length > 1
+  const oneBook = bookIds.length === 1 ? bookIds[0] : null
   const label = move ? t.move : many ? t.saveAll(bookIds.length) : t.save
   const path = usePathname()
   const [open, setOpen] = useState(startOpen)
-  const [lists, setLists] = useState<MyList[] | null>(null)
+  const [fetched, setLists] = useState<MyList[] | null>(null)
+  const lists = fetched ?? initialLists
   const [done, setDone] = useState<Done>({})
   const [naming, setNaming] = useState(false)
   const [name, setName] = useState(defaultName)
@@ -94,11 +103,11 @@ export default function SaveToList({
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!open || lists) return
-    api<{ lists: MyList[] }>('/api/me/lists')
+    if (!open || lists || error) return
+    api<{ lists: MyList[] }>(oneBook ? `/api/me/lists?book=${oneBook}` : '/api/me/lists')
       .then((d) => setLists(d.lists))
       .catch((err) => setError(errorText(err, t.failed)))
-  }, [open, lists, t.failed])
+  }, [open, lists, error, oneBook, t.failed])
 
   if (!signedIn) {
     return (
@@ -149,7 +158,7 @@ export default function SaveToList({
         move.onMoved()
         return
       }
-      setLists((l) => [{ slug: r.slug, title: name.trim(), bookCount: r.count }, ...(l ?? [])])
+      setLists([{ slug: r.slug, title: name.trim(), bookCount: r.count }, ...(lists ?? [])])
       setDone((d) => ({ ...d, [r.slug]: many ? { added: r.count, already: 0 } : 'saved' }))
       setNaming(false)
       setName('')
@@ -178,8 +187,10 @@ export default function SaveToList({
       ) : (
         <ul className="max-h-56 divide-y divide-border overflow-auto">
           {(lists ?? []).map((l) => {
-            const state = done[l.slug]
             const here = l.slug === currentSlug
+            // In save mode a list that has the book already shows so; moving
+            // there still works (it only takes the book off this list)
+            const state = done[l.slug] ?? (l.has && !move && !here ? 'already' : undefined)
             return (
               <li key={l.slug} className="flex min-h-11 items-center gap-2 py-2 pl-11 pr-4">
                 <button
@@ -193,7 +204,7 @@ export default function SaveToList({
                   )}
                 >
                   <span className="truncate font-medium">{l.title}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{here ? t.thisList : t.books(l.bookCount)}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{here ? t.thisList : l.has && move ? t.hasIt : t.books(l.bookCount)}</span>
                 </button>
                 {state === 'busy' && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
                 {state && state !== 'busy' && (
