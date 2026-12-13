@@ -41,16 +41,19 @@ function fromGoogle(v: GoogleVolume): WorkCandidate | null {
 
 export const hasGoogleBooks = () => !!process.env.GOOGLE_BOOKS_API_KEY
 
-/** Google Books search; empty without an API key */
+/**
+ * Google Books search. With GOOGLE_BOOKS_API_KEY it uses that key's quota;
+ * without, Google's shared anonymous quota, which can run out.
+ */
 export async function googleBooks(q: string, limit = 5): Promise<WorkCandidate[]> {
   const key = process.env.GOOGLE_BOOKS_API_KEY
-  if (!key || !q.trim()) return []
+  if (!q.trim()) return []
   const data = await fetchJson<{ items?: GoogleVolume[] }>(
     withParams('https://www.googleapis.com/books/v1/volumes', {
       q,
       maxResults: String(limit),
       printType: 'books',
-      key,
+      ...(key ? { key } : {}),
     }),
     { revalidate: DAY },
   )

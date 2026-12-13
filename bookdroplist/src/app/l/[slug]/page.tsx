@@ -3,7 +3,9 @@ import { cache } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ExternalLink, Lightbulb, MapPin, Pencil, PartyPopper, Plus } from 'lucide-react'
+import { after } from 'next/server'
 import { db } from '@/lib/api'
+import { fillCovers } from '@/lib/enrich'
 import { getSession } from '@/lib/session'
 import { describeList, getList } from '@/lib/lists'
 import { bookCount, hostOf } from '@/lib/text'
@@ -59,6 +61,12 @@ const load = cache(async function load(slug: string) {
   const sessionPromise = getSession()
   const client = await db()
   const [list, session] = await Promise.all([getList(client, slug, sessionPromise.then((s) => s?.userId ?? null)), sessionPromise])
+  // Books still without a cover: look again once the page is sent. Saving
+  // needs a signed-in user (upsert_work), so only then.
+  if (list && session) {
+    const missing = list.entries.filter((e) => !e.coverUrl).map((e) => e.bookId)
+    if (missing.length) after(() => fillCovers(client, missing))
+  }
   return { list, signedIn: !!session }
 })
 
