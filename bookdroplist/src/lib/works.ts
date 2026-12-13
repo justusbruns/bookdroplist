@@ -95,9 +95,13 @@ function sameBook(title: string, author: string | undefined, list: WorkCandidate
  * or stand in when Open Library does not know the book at all.
  */
 export async function resolveWork(title: string, author?: string): Promise<WorkCandidate | null> {
-  const [ol, google] = await Promise.all([olResolve(title, author), googleBooks(googleQuery(title, author), 3)])
+  const [ol, google] = await Promise.all([olResolve(title, author), googleBooks(googleQuery(title, author), 8)])
   if (ol?.coverUrl) return ol
-  const other = sameBook(ol?.title ?? title, author, google) ?? sameBook(ol?.title ?? title, author, await inventaireWorks([title, author].filter(Boolean).join(' '), 3))
+  // Of the editions Google knows, one with a cover first
+  const withCover = (list: WorkCandidate[]) => [...list.filter((c) => c.coverUrl), ...list.filter((c) => !c.coverUrl)]
+  const other =
+    sameBook(ol?.title ?? title, author, withCover(google)) ??
+    sameBook(ol?.title ?? title, author, withCover(await inventaireWorks([title, author].filter(Boolean).join(' '), 3)))
   if (!ol) return other ?? null
   return { ...ol, coverUrl: other?.coverUrl ?? null }
 }
