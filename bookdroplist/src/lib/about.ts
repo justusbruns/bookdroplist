@@ -58,7 +58,11 @@ async function sitelinks(qid: string): Promise<Record<string, string>> {
   return Object.fromEntries(Object.entries(links).map(([site, l]) => [site, l.title]))
 }
 
-async function wikipedia(lang: 'nl' | 'en', title: string | undefined): Promise<About | null> {
+type Lang = 'nl' | 'en'
+
+const OTHER_WIKI: Record<Lang, string> = { nl: 'Wikipedia (Engels)', en: 'Wikipedia (Dutch)' }
+
+async function wikipedia(lang: Lang, title: string | undefined, reader: Lang): Promise<About | null> {
   if (!title) return null
   const page = await fetchJson<{ type?: string; extract?: string; content_urls?: { desktop?: { page?: string } } }>(
     `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`,
@@ -67,7 +71,7 @@ async function wikipedia(lang: 'nl' | 'en', title: string | undefined): Promise<
   return {
     text: tidy(page.extract),
     source: {
-      name: lang === 'nl' ? 'Wikipedia' : 'Wikipedia (Engels)',
+      name: lang === reader ? 'Wikipedia' : OTHER_WIKI[reader],
       url: page.content_urls?.desktop?.page ?? `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title)}`,
     },
   }
@@ -91,7 +95,7 @@ interface GoogleAbout {
   volumeInfo?: { title?: string; authors?: string[]; description?: string; language?: string; infoLink?: string }
 }
 
-async function googleBooks(book: BookRef): Promise<{ nl: About | null; other: About | null }> {
+async function googleBooks(book: BookRef, reader: Lang): Promise<{ mine: About | null; other: About | null }> {
   const key = process.env.GOOGLE_BOOKS_API_KEY
   const q = [`intitle:${book.title}`, book.author ? `inauthor:${book.author}` : ''].filter(Boolean).join(' ')
   const data = await fetchJson<{ items?: GoogleAbout[] }>(
@@ -120,14 +124,15 @@ async function googleBooks(book: BookRef): Promise<{ nl: About | null; other: Ab
           source: { name: 'Google Books', url: v.volumeInfo.infoLink ?? `https://books.google.com/books?id=${v.id}` },
         }
       : null
-  return { nl: about(hits.find((v) => v.volumeInfo?.language === 'nl')), other: about(hits[0]) }
+  return { mine: about(hits.find((v) => v.volumeInfo?.language === reader)), other: about(hits[0]) }
 }
 
 /**
- * The best description we can find, Dutch first. All sources are asked at
- * once; the first useful answer in order of preference wins.
+ * The best description we can find, in the reader's language first. All
+ * sources are asked at once; the first useful answer in order of preference
+ * wins. Open Library's descriptions are nearly all English.
  */
-export async function findAbout(book: BookRef): Promise<About | null> {
+export async function findAbout(book: BookRef, reader: Lang = 'nl'): Promise<About | null> {
   const author = book.author ?? undefined
   // Link the book to Wikidata and Open Library when it is not linked yet
   const [wd, ol] = await Promise.all([
@@ -144,10 +149,12 @@ export async function findAbout(book: BookRef): Promise<About | null> {
 
   const links = qid ? sitelinks(qid).catch(() => ({}) as Record<string, string>) : Promise.resolve({} as Record<string, string>)
   const [nlwiki, openlib, google, enwiki] = await Promise.all([
-    links.then((l) => wikipedia('nl', l.nlwiki)),
+    links.then((l) => wikipedia('nl', l.nlwiki, reader)),
     openLibrary(olId),
-    googleBooks(book),
-    links.then((l) => wikipedia('en', l.enwiki)),
+    googleBooks(book, reader),
+    links.then((l) => wikipedia('en', l.enwiki, reader)),
   ])
-  return nlwiki ?? google.nl ?? openlib ?? google.other ?? enwiki ?? null
+  return reader === 'en'
+    ? (enwiki ?? google.mine ?? openlib ?? google.other ?? nlwiki ?? null)
+    : (nlwiki ?? google.mine ?? openlib ?? google.other ?? enwiki ?? null)
 }

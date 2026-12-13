@@ -70,12 +70,12 @@ export default function BookSheet({ entry, canRemove, canManage, slug, signedIn,
   const router = useRouter()
   const [removing, setRemoving] = useState<'ask' | 'busy' | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const about = useAbout(entry.bookId)
+  const locale = useLocale()
+  const about = useAbout(entry.bookId, locale)
   const mine = useMyLists(entry.bookId, signedIn)
   const alsoOn = (mine ?? []).filter((l) => l.has && l.slug !== slug)
   const [more, setMore] = useState(false)
   const [note, setNote] = useState(entry.note)
-  const locale = useLocale()
   const t = m[locale]
   // The names come from the server in Dutch: "jou" for yourself, "iemand" for no name
   const addedByName = entry.mine ? t.you : entry.addedBy?.name
@@ -232,18 +232,18 @@ interface About {
 }
 
 /** The book's description, fetched when the sheet opens; null when there is none */
-function useAbout(bookId: string): About | null | 'loading' {
+function useAbout(bookId: string, lang: string): About | null | 'loading' {
   const [state, setState] = useState<{ id: string; about: About | null } | null>(null)
   useEffect(() => {
     let live = true
-    fetch(`/api/books/${bookId}/about`)
+    fetch(`/api/books/${bookId}/about?lang=${lang}`)
       .then((r) => (r.ok ? r.json() : { about: null }))
       .catch(() => ({ about: null }))
       .then((d: { about: About | null }) => live && setState({ id: bookId, about: d.about }))
     return () => {
       live = false
     }
-  }, [bookId])
+  }, [bookId, lang])
   return state?.id === bookId ? state.about : 'loading'
 }
 
