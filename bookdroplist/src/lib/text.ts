@@ -59,3 +59,8 @@ export function hostOf(url: string): string {
     return url
   }
 }
+
+/** "Leo Siepe (programmamaker, journalist)" → "Leo Siepe": a name without the note some catalogues add */
+export function personName(name: string | null | undefined): string {
+  return (name ?? '').replace(/\s*\([^()]*\)\s*$/, '').trim()
+}

@@ -1,7 +1,7 @@
 import 'server-only'
 import { normalizeIsbn } from './isbn'
 import { DAY, fetchJson, withParams } from './http'
-import { normalize, repairTitle, sameTitle } from './text'
+import { normalize, personName, repairTitle, sameTitle } from './text'
 import { googleBooks, googleQuery, inventaireIsbn, inventaireWorks } from './sources'
 import type { WorkCandidate } from './types'
 
@@ -48,7 +48,7 @@ async function olSearch(params: Record<string, string>, limit: number): Promise<
           {
             workId: doc.key.replace('/works/', ''),
             title: doc.title,
-            author: doc.author_name?.[0] ?? '',
+            author: personName(doc.author_name?.[0]),
             coverUrl: doc.cover_i ? coverById(doc.cover_i) : null,
             year: doc.first_publish_year ?? null,
           },
@@ -168,7 +168,7 @@ async function olEdition(isbn: string): Promise<WorkCandidate | null> {
   return {
     workId: ed.works?.[0]?.key?.replace('/works/', '') ?? null,
     title: ed.title,
-    author: author?.name ?? '',
+    author: personName(author?.name),
     coverUrl: cover ? coverById(cover) : null,
     year: yearIn(ed.publish_date),
     isbn,

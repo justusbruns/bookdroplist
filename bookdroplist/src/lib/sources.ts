@@ -1,4 +1,5 @@
 import 'server-only'
+import { personName } from './text'
 import { normalizeIsbn } from './isbn'
 import { DAY, fetchJson, withParams } from './http'
 import type { WorkCandidate } from './types'
@@ -31,7 +32,7 @@ function fromGoogle(v: GoogleVolume): WorkCandidate | null {
   return {
     workId: null,
     title: info.title,
-    author: info.authors?.[0] ?? '',
+    author: personName(info.authors?.[0]),
     // Without the page curl, over https
     coverUrl: cover ? cover.replace(/^http:/, 'https:').replace('&edge=curl', '') : null,
     year: yearIn(info.publishedDate),
