@@ -3,8 +3,9 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ArrowRightLeft, BookmarkPlus, Check, Loader2, Plus } from 'lucide-react'
-import { Button, LinkButton } from '../ui/Button'
+import { ArrowRightLeft, BookmarkPlus, Check, ChevronUp, Loader2, Plus } from 'lucide-react'
+import { Button } from '../ui/Button'
+import { ActionLink, ActionRow, actionRowClass } from '../ui/ActionList'
 import { api, errorText } from '@/lib/client'
 import { messages } from '@/lib/i18n'
 import { useT } from '../i18n/LocaleProvider'
@@ -101,17 +102,17 @@ export default function SaveToList({
 
   if (!signedIn) {
     return (
-      <LinkButton href={`/inloggen?next=${encodeURIComponent(path)}`} variant="outline" className="w-full">
+      <ActionLink href={`/inloggen?next=${encodeURIComponent(path)}`}>
         <BookmarkPlus /> {t.login}
-      </LinkButton>
+      </ActionLink>
     )
   }
 
   if (!open) {
     return (
-      <Button variant={move ? 'ghost' : 'outline'} className="w-full" onClick={() => setOpen(true)}>
+      <ActionRow onClick={() => setOpen(true)} aria-expanded={false}>
         {move ? <ArrowRightLeft /> : <BookmarkPlus />} {label}
-      </Button>
+      </ActionRow>
     )
   }
 
@@ -160,12 +161,18 @@ export default function SaveToList({
   }
 
   return (
-    <div className="rounded-xl border border-border">
-      <p className="flex items-center gap-2 border-b border-border px-3 py-2.5 text-sm font-medium">
-        {move ? <ArrowRightLeft className="size-4 text-primary" /> : <BookmarkPlus className="size-4 text-primary" />} {label}
-      </p>
+    <div>
+      {startOpen ? (
+        <p className={actionRowClass('default', 'border-b border-border hover:bg-transparent')}>
+          {move ? <ArrowRightLeft /> : <BookmarkPlus />} {label}
+        </p>
+      ) : (
+        <ActionRow onClick={() => setOpen(false)} aria-expanded className="border-b border-border bg-muted/40">
+          {move ? <ArrowRightLeft /> : <BookmarkPlus />} <span className="flex-1">{label}</span> <ChevronUp className="!text-muted-foreground" />
+        </ActionRow>
+      )}
       {!lists && !error ? (
-        <p className="flex items-center gap-2 px-3 py-3 text-sm text-muted-foreground">
+        <p className="flex items-center gap-2 px-4 py-3 text-sm text-muted-foreground">
           <Loader2 className="size-4 animate-spin" /> {t.loading}
         </p>
       ) : (
@@ -174,7 +181,7 @@ export default function SaveToList({
             const state = done[l.slug]
             const here = l.slug === currentSlug
             return (
-              <li key={l.slug} className="flex items-center gap-2 px-3 py-2">
+              <li key={l.slug} className="flex min-h-11 items-center gap-2 py-2 pl-11 pr-4">
                 <button
                   type="button"
                   disabled={here || !!state}
@@ -203,9 +210,9 @@ export default function SaveToList({
               </li>
             )
           })}
-          <li className="px-3 py-2">
+          <li className="flex min-h-11 items-center px-4 py-2">
             {naming ? (
-              <form onSubmit={create} className="flex gap-2">
+              <form onSubmit={create} className="flex w-full gap-2 pl-7">
                 <input
                   autoFocus
                   value={name}
@@ -219,14 +226,14 @@ export default function SaveToList({
                 </Button>
               </form>
             ) : (
-              <button type="button" onClick={() => setNaming(true)} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+              <button type="button" onClick={() => setNaming(true)} className="inline-flex items-center gap-3 text-sm font-medium text-primary hover:underline">
                 <Plus className="size-4" /> {t.newList}
               </button>
             )}
           </li>
         </ul>
       )}
-      {error && <p className="border-t border-border px-3 py-2 text-sm text-destructive">{error}</p>}
+      {error && <p className="border-t border-border px-4 py-2 text-sm text-destructive">{error}</p>}
     </div>
   )
 }

@@ -23,7 +23,7 @@ const m = messages(
     qr: 'QR-code',
     qrHint: 'Scan om de lijst te openen. Handig op een briefje bij de minibieb of in een boek.',
     downloadQr: 'Download QR-code',
-    csv: 'Download als spreadsheet (CSV)',
+    csv: 'Spreadsheet',
     open: 'Iedereen met deze link kan de lijst bekijken.',
     shorter: 'Een kortere link met je naam erin? Zet de lijst op je eigen pagina via Bewerken.',
     books: (n: number) => (n === 1 ? '1 boek' : `${n} boeken`),
@@ -45,7 +45,7 @@ const m = messages(
     qr: 'QR code',
     qrHint: 'Scan to open the list. Handy on a note at the little free library or inside a book.',
     downloadQr: 'Download QR code',
-    csv: 'Download as spreadsheet (CSV)',
+    csv: 'Spreadsheet',
     open: 'Anyone with this link can view the list.',
     shorter: 'A shorter link with your name in it? Put the list on your own page under Edit.',
     books: (n: number) => (n === 1 ? '1 book' : `${n} books`),
@@ -194,12 +194,13 @@ export default function ShareList({
           </div>
           <p className="mt-2 text-xs text-muted-foreground">{hintShorter ? t.shorter : t.open}</p>
 
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            {canNativeShare && (
-              <button type="button" onClick={nativeShare} className={tile}>
-                <Share2 /> {t.shareVia}
-              </button>
-            )}
+          {canNativeShare && (
+            <Button variant="outline" className="mt-4 h-12 w-full rounded-xl" onClick={nativeShare}>
+              <Share2 className="text-primary" /> {t.shareVia}
+            </Button>
+          )}
+
+          <div className={cn('grid grid-cols-3 gap-2', canNativeShare ? 'mt-2' : 'mt-4')}>
             <a href={`https://wa.me/?text=${encodeURIComponent(`${title}\n${url}`)}`} target="_blank" rel="noopener noreferrer" className={tile}>
               <MessageCircle /> {t.whatsapp}
             </a>
@@ -215,6 +216,9 @@ export default function ShareList({
             <button type="button" onClick={() => setShowQr((v) => !v)} className={cn(tile, showQr && 'bg-muted')} aria-expanded={showQr}>
               <QrCode /> {t.qr}
             </button>
+            <button type="button" onClick={downloadCsv} className={tile}>
+              <SheetIcon /> {t.csv}
+            </button>
           </div>
 
           {showQr && (
@@ -227,13 +231,6 @@ export default function ShareList({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={downloadCsv}
-            className="mt-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-          >
-            <SheetIcon className="size-4" /> {t.csv}
-          </button>
         </Sheet>
       )}
     </>

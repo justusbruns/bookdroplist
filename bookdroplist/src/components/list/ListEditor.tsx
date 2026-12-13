@@ -2,7 +2,7 @@
 
 import { useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { Trash2 } from 'lucide-react'
+import { Loader2, Trash2 } from 'lucide-react'
 import { Button, LinkButton } from '../ui/Button'
 import Alert from '../ui/Alert'
 import ListDetailsForm from './editor/ListDetailsForm'
@@ -16,13 +16,19 @@ import { useT } from '../i18n/LocaleProvider'
 const m = messages(
   {
     error: 'Er ging iets mis',
-    confirmDelete: 'Deze lijst definitief verwijderen?',
+    confirmDelete: (title: string, n: number) => `„${title}” met ${n === 1 ? '1 boek' : `${n} boeken`} verwijderen?`,
+    cannotUndo: 'Dit kan niet ongedaan worden gemaakt.',
+    cancel: 'Annuleer',
+    yesDelete: 'Ja, verwijder',
     deleteList: 'Lijst verwijderen',
     done: 'Klaar',
   },
   {
     error: 'Something went wrong',
-    confirmDelete: 'Delete this list for good?',
+    confirmDelete: (title: string, n: number) => `Delete “${title}” with ${n === 1 ? '1 book' : `${n} books`}?`,
+    cannotUndo: 'This can’t be undone.',
+    cancel: 'Cancel',
+    yesDelete: 'Yes, delete',
     deleteList: 'Delete list',
     done: 'Done',
   },
@@ -46,6 +52,7 @@ export default function ListEditor({ list, entries: initial, children }: {
   children?: ReactNode
 }) {
   const router = useRouter()
+  const [deleting, setDeleting] = useState<'ask' | 'busy' | null>(null)
   const [entries, setEntries] = useState(initial)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -77,13 +84,14 @@ export default function ListEditor({ list, entries: initial, children }: {
   }
 
   async function deleteList() {
-    if (!confirm(t.confirmDelete)) return
+    setDeleting('busy')
     try {
       await api(`/api/lists/${list.slug}`, { method: 'DELETE' })
       router.push('/')
       router.refresh()
     } catch (err) {
       setError(errorText(err, t.error))
+      setDeleting(null)
     }
   }
 
@@ -103,12 +111,27 @@ export default function ListEditor({ list, entries: initial, children }: {
 
       <EntryList entries={entries} onRemove={removeEntry} onReorder={reorder} />
 
-      <div className="flex flex-col-reverse gap-3 border-t pt-6 sm:flex-row sm:justify-between">
-        <Button variant="ghost" onClick={deleteList} className="text-destructive hover:bg-destructive/10 hover:text-destructive">
-          <Trash2 /> {t.deleteList}
-        </Button>
-        <LinkButton href={`/l/${list.slug}`}>{t.done}</LinkButton>
-      </div>
+      {deleting ? (
+        <div role="alertdialog" aria-labelledby="delete-q" className="rounded-xl border border-destructive/40 bg-destructive/5 p-4">
+          <p id="delete-q" className="font-medium">{t.confirmDelete(list.title, entries.length)}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t.cannotUndo}</p>
+          <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button variant="outline" autoFocus onClick={() => setDeleting(null)} disabled={deleting === 'busy'}>
+              {t.cancel}
+            </Button>
+            <Button variant="destructive" onClick={deleteList} disabled={deleting === 'busy'}>
+              {deleting === 'busy' ? <Loader2 className="animate-spin" /> : <Trash2 />} {t.yesDelete}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col-reverse gap-3 border-t pt-6 sm:flex-row sm:justify-between">
+          <Button variant="ghost" onClick={() => setDeleting('ask')} className="text-destructive hover:bg-destructive/10 hover:text-destructive">
+            <Trash2 /> {t.deleteList}
+          </Button>
+          <LinkButton href={`/l/${list.slug}`}>{t.done}</LinkButton>
+        </div>
+      )}
     </div>
   )
 }

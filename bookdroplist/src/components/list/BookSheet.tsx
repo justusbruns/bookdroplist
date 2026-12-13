@@ -9,7 +9,8 @@ import { Button } from '../ui/Button'
 import Alert from '../ui/Alert'
 import Sheet from '../ui/Sheet'
 import SaveToList from './SaveToList'
-import EntryNote from './EntryNote'
+import { NoteAction, NoteBox } from './EntryNote'
+import { ActionList, ActionRow } from '../ui/ActionList'
 import type { BookItem } from './ListBooks'
 import { api, errorText } from '@/lib/client'
 import { hostOf } from '@/lib/text'
@@ -67,6 +68,7 @@ export default function BookSheet({ entry, canRemove, canManage, slug, signedIn,
   const [error, setError] = useState<string | null>(null)
   const about = useAbout(entry.bookId)
   const [more, setMore] = useState(false)
+  const [note, setNote] = useState(entry.note)
   const locale = useLocale()
   const t = m[locale]
   // The names come from the server in Dutch: "jou" for yourself, "iemand" for no name
@@ -159,13 +161,13 @@ export default function BookSheet({ entry, canRemove, canManage, slug, signedIn,
         )}
       </div>
 
-      <EntryNote key={entry.id} entryId={entry.id} initial={entry.note} canEdit={canManage} />
+      <NoteBox note={note} />
 
-      <div className="mt-4 space-y-2">
-        <SaveToList key={`save-${entry.id}`} bookIds={[entry.bookId]} currentSlug={slug} signedIn={signedIn} />
+      <ActionList className="mt-4">
+        {canManage && <NoteAction entryId={entry.id} note={note} onSaved={setNote} />}
+        <SaveToList bookIds={[entry.bookId]} currentSlug={slug} signedIn={signedIn} />
         {canManage && (
           <SaveToList
-            key={`move-${entry.id}`}
             bookIds={[entry.bookId]}
             currentSlug={slug}
             signedIn={signedIn}
@@ -178,29 +180,25 @@ export default function BookSheet({ entry, canRemove, canManage, slug, signedIn,
             }}
           />
         )}
-      </div>
-
-      {error && <Alert className="mt-4">{error}</Alert>}
-
-      {canRemove && (
-        <div className="mt-4 border-t pt-4">
-          {removing ? (
-            <div className="flex items-center gap-2">
-              <p className="flex-1 text-sm">{t.askRemove}</p>
-              <Button variant="ghost" onClick={() => setRemoving(null)} disabled={removing === 'busy'}>
+        {canRemove &&
+          (removing ? (
+            <div className="flex min-h-12 items-center gap-2 px-4 py-2">
+              <p className="flex-1 text-sm font-medium">{t.askRemove}</p>
+              <Button variant="ghost" size="sm" onClick={() => setRemoving(null)} disabled={removing === 'busy'}>
                 {t.no}
               </Button>
-              <Button variant="destructive" onClick={remove} disabled={removing === 'busy'}>
+              <Button variant="destructive" size="sm" onClick={remove} disabled={removing === 'busy'}>
                 {removing === 'busy' ? <Loader2 className="animate-spin" /> : <Trash2 />} {t.remove}
               </Button>
             </div>
           ) : (
-            <Button variant="ghost" className="w-full text-destructive hover:text-destructive" onClick={() => setRemoving('ask')}>
+            <ActionRow tone="destructive" onClick={() => setRemoving('ask')}>
               <Trash2 /> {t.removeFromList}
-            </Button>
-          )}
-        </div>
-      )}
+            </ActionRow>
+          ))}
+      </ActionList>
+
+      {error && <Alert className="mt-4">{error}</Alert>}
     </Sheet>
   )
 }

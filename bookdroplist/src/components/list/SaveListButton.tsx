@@ -31,7 +31,7 @@ export default function SaveListButton({ bookIds, slug, title, signedIn }: { boo
       </Button>
       {open && (
         <Sheet label={t.save} onClose={() => setOpen(false)}>
-          <div className="pt-8">
+          <div className="mt-8 overflow-hidden rounded-xl border border-border">
             <SaveToList bookIds={bookIds} currentSlug={slug} signedIn defaultName={title} startOpen />
           </div>
         </Sheet>

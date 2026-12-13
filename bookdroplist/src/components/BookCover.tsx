@@ -32,6 +32,9 @@ export default function BookCover({
 }) {
   const t = useT(m)
   const [failed, setFailed] = useState(false)
+  // The cover's own width/height: wider books stand lower in the 2:3 slot
+  // instead of losing their sides; taller ones are trimmed a little to 2:3
+  const [ratio, setRatio] = useState<number | null>(null)
   const showImage = !!coverUrl && !failed
   const img = useRef<HTMLImageElement>(null)
 
@@ -39,12 +42,14 @@ export default function BookCover({
   // and onLoad: check it once now
   useEffect(() => {
     const el = img.current
-    if (el?.complete && el.naturalWidth < 10) setFailed(true)
+    if (!el?.complete) return
+    if (el.naturalWidth < 10) setFailed(true)
+    else setRatio(fit(el))
   }, [coverUrl])
 
   return (
-    <div className={cn('book-perspective', className)}>
-      <div className={cn(flat ? 'overflow-hidden rounded-[2px_4px_4px_2px] shadow-md' : 'realistic-book-cover')}>
+    <div className={cn('book-perspective', showImage && 'flex aspect-[2/3] items-end', className)}>
+      <div className={cn('w-full', flat ? 'overflow-hidden rounded-[2px_4px_4px_2px] shadow-md' : 'realistic-book-cover')}>
         {showImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -56,9 +61,12 @@ export default function BookCover({
             onError={() => setFailed(true)}
             onLoad={(e) => {
               // Open Library serves a 1x1 placeholder for unknown covers
-              if ((e.currentTarget as HTMLImageElement).naturalWidth < 10) setFailed(true)
+              const el = e.currentTarget as HTMLImageElement
+              if (el.naturalWidth < 10) setFailed(true)
+              else setRatio(fit(el))
             }}
-            className="aspect-[2/3] w-full bg-muted object-cover"
+            style={{ aspectRatio: ratio ?? 2 / 3 }}
+            className="block w-full bg-muted object-cover"
           />
         ) : (
           <GeneratedBookCover title={title} author={author} />
@@ -66,4 +74,9 @@ export default function BookCover({
       </div>
     </div>
   )
+}
+
+/** The ratio to show a cover at: its own, between 2:3 and square */
+function fit(el: HTMLImageElement): number {
+  return Math.min(1, Math.max(2 / 3, el.naturalWidth / el.naturalHeight))
 }

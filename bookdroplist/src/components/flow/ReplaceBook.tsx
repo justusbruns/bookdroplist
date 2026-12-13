@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react'
 import { ScanBarcode, Trash2 } from 'lucide-react'
 import Sheet from '../ui/Sheet'
 import BookSearch from '../BookSearch'
-import { Button } from '../ui/Button'
+import { ActionList, ActionRow } from '../ui/ActionList'
 import CameraScanner, { type ScanResult } from './CameraScanner'
 import { findIsbn } from '@/lib/client'
 import type { ChecklistItem } from './Checklist'
@@ -74,14 +74,14 @@ export default function ReplaceBook({
       <div className="mt-4">
         <BookSearch onPick={onReplace} initialQuery={read || item.title} />
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <Button variant="outline" size="lg" onClick={() => setScanning(true)}>
+      <ActionList className="mt-4">
+        <ActionRow onClick={() => setScanning(true)}>
           <ScanBarcode /> {t.scan}
-        </Button>
-        <Button variant="ghost" size="lg" onClick={onRemove} className="text-destructive hover:text-destructive">
+        </ActionRow>
+        <ActionRow tone="destructive" onClick={onRemove}>
           <Trash2 /> {t.remove}
-        </Button>
-      </div>
+        </ActionRow>
+      </ActionList>
     </Sheet>
   )
 }

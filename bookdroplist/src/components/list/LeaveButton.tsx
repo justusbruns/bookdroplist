@@ -40,7 +40,7 @@ export default function LeaveButton({ slug }: { slug: string }) {
   }
 
   return (
-    <Button variant="ghost" onClick={leave} disabled={busy}>
+    <Button variant="outline" onClick={leave} disabled={busy}>
       <LogOut /> {t.leave}
     </Button>
   )

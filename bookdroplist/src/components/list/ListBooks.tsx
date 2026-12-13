@@ -53,7 +53,7 @@ export default function ListBooks({ slug, entries, canAdd, canManage, signedIn }
           </li>
         )}
       </ul>
-      {open && <BookSheet entry={open} canRemove={canManage || open.mine} canManage={canManage} slug={slug} signedIn={signedIn} onClose={() => setOpen(null)} />}
+      {open && <BookSheet key={open.id} entry={open} canRemove={canManage || open.mine} canManage={canManage} slug={slug} signedIn={signedIn} onClose={() => setOpen(null)} />}
     </>
   )
 }
