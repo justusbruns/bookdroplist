@@ -2,7 +2,7 @@
 
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
 import BookCover from '../../BookCover'
-import { bookCount } from '@/lib/text'
+import { Section, type SaveState } from '../../ui/Settings'
 import type { EditorEntry } from '@/lib/types'
 import { messages } from '@/lib/i18n'
 import { useLocale } from '../../i18n/LocaleProvider'
@@ -12,7 +12,8 @@ const m = messages(
     remove: (title: string) => `Verwijder ${title}`,
     up: (title: string) => `${title} omhoog`,
     down: (title: string) => `${title} omlaag`,
-    sort: 'Sorteer op',
+    sort: 'Sorteer…',
+    books: 'Boeken',
     byTitle: 'Titel',
     byAuthor: 'Schrijver',
     newest: 'Nieuwste eerst',
@@ -22,7 +23,8 @@ const m = messages(
     remove: (title: string) => `Remove ${title}`,
     up: (title: string) => `Move ${title} up`,
     down: (title: string) => `Move ${title} down`,
-    sort: 'Sort by',
+    sort: 'Sort…',
+    books: 'Books',
     byTitle: 'Title',
     byAuthor: 'Author',
     newest: 'Newest first',
@@ -53,8 +55,11 @@ export default function EntryList({
   entries,
   onRemove,
   onReorder,
+  state,
 }: {
   entries: EditorEntry[]
+  /** Saving the order or a removal */
+  state: SaveState
   onRemove: (id: string) => void
   onReorder: (entries: EditorEntry[]) => void
 }) {
@@ -75,51 +80,48 @@ export default function EntryList({
   ]
   const arrow = 'rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent'
 
-  return (
-    <section>
-      <h2 className="section-title">{bookCount(entries.length, locale)}</h2>
-      {entries.length > 1 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-muted-foreground">{t.sort}</span>
-          {sorts.map(([by, label]) => (
-            <button
-              key={by}
-              type="button"
-              onClick={() => onReorder(sorted(entries, by, locale))}
-              className="rounded-full border border-border px-3 py-1 hover:bg-muted"
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-      <ul className="mt-3 divide-y rounded-lg border bg-card">
-        {entries.map((e, i) => (
-          <li key={e.id} className="flex items-center gap-3 px-3 py-2.5">
-            <BookCover title={e.title} author={e.author} coverUrl={e.coverUrl} flat className="w-9 shrink-0" />
-            <div className="min-w-0 flex-1">
-              <p className="line-clamp-1 text-sm font-medium">{e.title}</p>
-              <p className="line-clamp-1 text-xs text-muted-foreground">{e.author}</p>
-            </div>
-            <div className="flex shrink-0 items-center">
-              <button type="button" aria-label={t.up(e.title)} disabled={i === 0} onClick={() => move(i, -1)} className={arrow}>
-                <ArrowUp className="size-4" />
-              </button>
-              <button type="button" aria-label={t.down(e.title)} disabled={i === entries.length - 1} onClick={() => move(i, 1)} className={arrow}>
-                <ArrowDown className="size-4" />
-              </button>
-              <button
-                type="button"
-                aria-label={t.remove(e.title)}
-                onClick={() => onRemove(e.id)}
-                className="ml-1 rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive"
-              >
-                <Trash2 className="size-4" />
-              </button>
-            </div>
-          </li>
+  const sortMenu =
+    entries.length > 1 ? (
+      <select
+        aria-label={t.sort}
+        value=""
+        onChange={(e) => e.target.value && onReorder(sorted(entries, e.target.value as Sort, locale))}
+        className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+      >
+        <option value="">{t.sort}</option>
+        {sorts.map(([by, label]) => (
+          <option key={by} value={by}>{label}</option>
         ))}
-      </ul>
-    </section>
+      </select>
+    ) : null
+
+  return (
+    <Section title={`${t.books} (${entries.length})`} state={state} action={sortMenu}>
+      {entries.map((e, i) => (
+        <div key={e.id} className="flex items-center gap-3 px-3 py-2.5">
+          <BookCover title={e.title} author={e.author} coverUrl={e.coverUrl} flat className="w-9 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="line-clamp-1 text-sm font-medium">{e.title}</p>
+            <p className="line-clamp-1 text-xs text-muted-foreground">{e.author}</p>
+          </div>
+          <div className="flex shrink-0 items-center">
+            <button type="button" aria-label={t.up(e.title)} disabled={i === 0} onClick={() => move(i, -1)} className={arrow}>
+              <ArrowUp className="size-4" />
+            </button>
+            <button type="button" aria-label={t.down(e.title)} disabled={i === entries.length - 1} onClick={() => move(i, 1)} className={arrow}>
+              <ArrowDown className="size-4" />
+            </button>
+            <button
+              type="button"
+              aria-label={t.remove(e.title)}
+              onClick={() => onRemove(e.id)}
+              className="ml-1 rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive"
+            >
+              <Trash2 className="size-4" />
+            </button>
+          </div>
+        </div>
+      ))}
+    </Section>
   )
 }

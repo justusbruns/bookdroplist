@@ -1,103 +1,80 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Check, Loader2 } from 'lucide-react'
-import { Button } from '../../ui/Button'
-import { api, errorText } from '@/lib/client'
+import { api } from '@/lib/client'
 import DescriptionInput from '../DescriptionInput'
+import { Section, useSave } from '../../ui/Settings'
 import { messages } from '@/lib/i18n'
 import { useT } from '../../i18n/LocaleProvider'
 
 const m = messages(
   {
-    error: 'Er ging iets mis',
-    list: 'Lijst',
+    title: 'Over de lijst',
     name: 'Naam',
     description: 'Korte beschrijving',
     optional: '(optioneel)',
-    onProfile: 'Op mijn profielpagina',
-    onProfileHint: 'Iedereen ziet deze lijst op je openbare pagina. Zonder vinkje vindt alleen wie de link heeft hem.',
-    saved: 'Opgeslagen',
-    save: 'Opslaan',
   },
   {
-    error: 'Something went wrong',
-    list: 'List',
+    title: 'About the list',
     name: 'Name',
     description: 'Short description',
     optional: '(optional)',
-    onProfile: 'On my profile page',
-    onProfileHint: 'Everyone sees this list on your public page. Unticked, only people with the link can find it.',
-    saved: 'Saved',
-    save: 'Save',
   },
 )
 
-/** Name, description and whether the list shows on the profile page */
-export default function ListDetailsForm({
-  slug,
-  initial,
-  onError,
-}: {
+/** Name and description: saved when you leave the field */
+export default function ListDetailsForm({ slug, initial }: {
   slug: string
-  initial: { title: string; description: string | null; isPublic: boolean }
-  onError: (message: string | null) => void
+  initial: { title: string; description: string | null }
 }) {
   const router = useRouter()
+  const t = useT(m)
+  const { state, run } = useSave()
   const [title, setTitle] = useState(initial.title)
   const [description, setDescription] = useState(initial.description ?? '')
-  const [isPublic, setIsPublic] = useState(initial.isPublic)
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
-  const t = useT(m)
+  // What is saved now: only a change is sent
+  const stored = useRef({ title: initial.title, description: initial.description ?? '' })
 
-  async function save(e: React.FormEvent) {
-    e.preventDefault()
-    setSaving(true)
-    onError(null)
-    try {
-      await api(`/api/lists/${slug}`, {
-        method: 'PATCH',
-        body: {
-          title,
-          description: description.trim() || null,
-          isPublic,
-        },
-      })
-      setSaved(true)
-      setTimeout(() => setSaved(false), 2000)
+  async function save() {
+    const next = { title: title.trim(), description: description.trim() }
+    if (!next.title) {
+      setTitle(stored.current.title)
+      return
+    }
+    if (next.title === stored.current.title && next.description === stored.current.description) return
+    const ok = await run(() =>
+      api(`/api/lists/${slug}`, { method: 'PATCH', body: { title: next.title, description: next.description || null } }),
+    )
+    if (ok) {
+      stored.current = next
       router.refresh()
-    } catch (err) {
-      onError(errorText(err, t.error))
-    } finally {
-      setSaving(false)
     }
   }
 
   return (
-    <form onSubmit={save} className="space-y-4">
-      <h2 className="section-title">{t.list}</h2>
-      <div>
-        <label htmlFor="title" className="mb-1 block text-sm font-medium">{t.name}</label>
-        <input id="title" value={title} onChange={(e) => setTitle(e.target.value)} className="input" maxLength={120} required />
+    <Section title={t.title} state={state}>
+      <div className="space-y-4 p-4">
+        <div>
+          <label htmlFor="title" className="mb-1 block text-sm font-medium">{t.name}</label>
+          <input
+            id="title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={save}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            className="input"
+            maxLength={120}
+            required
+          />
+        </div>
+        <div onBlur={save}>
+          <label htmlFor="desc" className="mb-1 block text-sm font-medium">
+            {t.description} <span className="font-normal text-muted-foreground">{t.optional}</span>
+          </label>
+          <DescriptionInput id="desc" value={description} onChange={setDescription} />
+        </div>
       </div>
-      <div>
-        <label htmlFor="desc" className="mb-1 block text-sm font-medium">
-          {t.description} <span className="font-normal text-muted-foreground">{t.optional}</span>
-        </label>
-        <DescriptionInput id="desc" value={description} onChange={setDescription} />
-      </div>
-      <label className="flex cursor-pointer items-start gap-3 rounded-lg border bg-card p-3">
-        <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} className="mt-0.5 size-5 accent-primary" />
-        <span className="text-sm">
-          <span className="font-medium">{t.onProfile}</span>
-          <span className="block text-muted-foreground">{t.onProfileHint}</span>
-        </span>
-      </label>
-      <Button type="submit" disabled={saving}>
-        {saving ? <Loader2 className="animate-spin" /> : <Check />} {saved ? t.saved : t.save}
-      </Button>
-    </form>
+    </Section>
   )
 }
