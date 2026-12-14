@@ -1,6 +1,7 @@
 import { cache } from 'react'
 import { unstable_rethrow } from 'next/navigation'
 import { bearerToken, createSupabaseServerClient } from './supabase'
+import { HttpError } from './errors'
 
 export interface SessionData {
   userId: string
@@ -27,6 +28,8 @@ export const getSession = cache(async function getSession(): Promise<SessionData
   } catch (error) {
     // Let Next.js see its own control-flow errors (dynamic rendering, redirects)
     unstable_rethrow(error)
+    // An API token the server cannot use yet: say so, rather than "log in first"
+    if (error instanceof HttpError) throw error
     console.error('Error getting session:', error)
     return null
   }

@@ -2,7 +2,7 @@ import type { Locale } from './i18n'
 
 /**
  * Instructions for an AI agent that works with Leesplank through the
- * command line: shown on /profiel/agents, served at /agent.md, and
+ * command line: the full guide, served at /agent.md (linked from the profile), and
  * downloadable as a skill (SKILL.md, with the frontmatter agents read).
  */
 export function agentInstructions(locale: Locale, site: string): string {
@@ -32,21 +32,25 @@ Je hebt Node 18 of nieuwer nodig. Staat \`~/.local/bin\` niet in je PATH, gebrui
 
 ## Inloggen
 
-Kijk eerst of je al bent ingelogd: \`leesplank whoami\`. Exitcode 2 betekent: niet ingelogd.
+Met een API-token (het makkelijkst). De gebruiker maakt het op ${site}/profiel, onder "API & CLI".
 
-1. Vraag de gebruiker naar het e-mailadres van hun Leesplank-account, als je dat nog niet weet.
-2. Run \`leesplank login <email> --no-wait\`. Dat stuurt een inloglink naar dat adres.
-3. Vraag de gebruiker om de link in de mail te openen, op welk apparaat dan ook. Het venster dat opent zegt "Ingelogd in de terminal".
-4. Run \`leesplank login --wait\`. Dat haalt de sessie op; daarna blijf je ingelogd.
+\`\`\`sh
+export LEESPLANK_TOKEN=lp_…        # of eenmalig: leesplank login --token -   (leest het token van stdin)
+leesplank whoami                  # controleren of het werkt
+\`\`\`
 
-Logt de link toch de browser in, in plaats van de terminal? Vraag de gebruiker dan de link uit de mail te kopiëren en run \`leesplank login --link "<link>"\`.
+Behandel het token als een wachtwoord. Laat het nooit zien, zet het niet in logs, en sla het niet op in bestanden die je deelt. Exitcode 2 betekent dat het token ontbreekt of is ingetrokken: vraag de gebruiker dan om een nieuw token.
 
-Vraag nooit om een wachtwoord of token: die zijn er niet.
+Zonder token kan het ook met een magic link:
+
+1. Run \`leesplank login <email> --no-wait\`. Dat stuurt een inloglink naar dat adres.
+2. Vraag de gebruiker om de link in de mail te openen, op welk apparaat dan ook.
+3. Run \`leesplank login --wait\`. Dat haalt de sessie op.
 
 ## Werken met de CLI
 
 - **Uitvoer:** als stdout geen terminal is, is de uitvoer JSON. Voortgang staat op stderr.
-- **Fouten:** \`{"error": "…"}\`, met exitcode 1. Exitcode 2 betekent niet ingelogd: vraag de gebruiker opnieuw in te loggen. Opnieuw proberen helpt dan niet.
+- **Fouten:** \`{"error": "…"}\`, met exitcode 1. Exitcode 2 betekent niet ingelogd: vraag de gebruiker om een (nieuw) token. Opnieuw proberen helpt dan niet.
 - **Een lijst:** gebruik zijn code. Je vindt die als \`slug\` in \`leesplank lists\`. Een link of de exacte naam werkt ook.
 - **Een boek op een lijst:** gebruik zijn nummer uit \`leesplank show <lijst>\`, of zijn \`entryId\`.
 - **Een nieuw boek:** \`"Titel"\`, \`"Titel door Auteur"\` of een ISBN. Elk boek wordt opgezocht in Open Library en Google Books.
@@ -104,21 +108,25 @@ It needs Node 18 or newer. If \`~/.local/bin\` is not on your PATH, use \`node ~
 
 ## Logging in
 
-First check whether you are logged in already: \`leesplank whoami\`. Exit code 2 means not logged in.
+With an API token (easiest). The user makes one on ${site}/profiel, under "API & CLI".
 
-1. Ask the user for the email address of their Leesplank account, if you don't know it yet.
-2. Run \`leesplank login <email> --no-wait\`. This sends a login link to that address.
-3. Ask the user to open the link in the email, on any device. The window it opens says "Logged in on the command line".
-4. Run \`leesplank login --wait\`. This fetches the session; you stay logged in after that.
+\`\`\`sh
+export LEESPLANK_TOKEN=lp_…        # or once: leesplank login --token -   (reads the token from stdin)
+leesplank whoami                  # check that it works
+\`\`\`
 
-Does the link log in the browser instead of the terminal? Then ask the user to copy the link from the email, and run \`leesplank login --link "<link>"\`.
+Treat the token as a password. Never show it, never log it, and never put it in files you share. Exit code 2 means the token is missing or was revoked: then ask the user for a new token.
 
-Never ask for a password or a token: there are none.
+Without a token you can also use a magic link:
+
+1. Run \`leesplank login <email> --no-wait\`. This sends a login link to that address.
+2. Ask the user to open the link in the email, on any device.
+3. Run \`leesplank login --wait\`. This fetches the session.
 
 ## Working with the CLI
 
 - **Output:** when stdout is not a terminal, output is JSON. Progress goes to stderr. Add \`--lang en\` for English messages.
-- **Errors:** \`{"error": "…"}\`, with exit code 1. Exit code 2 means not logged in: ask the user to log in again. Retrying does not help then.
+- **Errors:** \`{"error": "…"}\`, with exit code 1. Exit code 2 means not logged in: ask the user for a (new) token. Retrying does not help then.
 - **A list:** use its code. You find it as \`slug\` in \`leesplank lists\`. A link or the exact name works too.
 - **A book on a list:** use its number from \`leesplank show <list>\`, or its \`entryId\`.
 - **A new book:** \`"Title"\`, \`"Title by Author"\` or an ISBN. Each book is looked up in Open Library and Google Books.
@@ -152,4 +160,30 @@ Never ask for a password or a token: there are none.
 - **Scan and import:** these first show what was found. Show the user that list before you save with \`--to\` or \`--new\`, unless they already said you may.
 - **After a change:** give the link to the list (\`url\` in the output), so the user can look at it.
 `
+}
+
+/** The short text a user gives their own agent: how to start, with the token as an environment variable */
+export function agentPrompt(locale: Locale, site: string): string {
+  const s = site.replace(/\/+$/, '')
+  return locale === 'en'
+    ? `You can use Leesplank (${s}) to keep my book lists: make lists, add books, read in photos of bookcases and share lists.
+Setup (Node.js 18+):
+  curl -fsSL ${s}/leesplank.mjs -o leesplank.mjs
+  export LEESPLANK_TOKEN=<my Leesplank API token>
+Then run "node leesplank.mjs help" and read ${s}/agent.md?lang=en before you start.
+Examples:
+  node leesplank.mjs lists --json
+  node leesplank.mjs add <list> "Title by Author" --json
+  node leesplank.mjs scan bookcase.jpg --new --name "My bookcase" --json
+Never show or store the token. Do not delete lists or make anything public unless I ask.`
+    : `Je kunt Leesplank (${s}) gebruiken om mijn boekenlijsten bij te houden: lijsten maken, boeken toevoegen, foto's van boekenkasten inlezen en lijsten delen.
+Installeren (Node.js 18+):
+  curl -fsSL ${s}/leesplank.mjs -o leesplank.mjs
+  export LEESPLANK_TOKEN=<mijn Leesplank API-token>
+Run daarna "node leesplank.mjs help" en lees ${s}/agent.md?lang=nl voor je begint.
+Voorbeelden:
+  node leesplank.mjs lists --json
+  node leesplank.mjs add <lijst> "Titel door Auteur" --json
+  node leesplank.mjs scan kast.jpg --new --name "Mijn boekenkast" --json
+Laat het token nooit zien en bewaar het niet. Gooi geen lijsten weg en maak niets openbaar tenzij ik erom vraag.`
 }

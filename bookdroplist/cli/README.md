@@ -6,7 +6,7 @@ Je hebt alleen Node 18 of nieuwer nodig. Er zijn geen dependencies.
 
 ## Instructies voor je agent
 
-Op de site staan kant-en-klare instructies voor een AI-agent: **Profiel → Agents** (https://bookdroplist.vercel.app/profiel/agents). Je kunt ze kopiëren, als `SKILL.md` downloaden, of de agent ze zelf laten lezen op https://bookdroplist.vercel.app/agent.md (`?lang=en` voor Engels).
+Op je profiel, onder **API & CLI**, maak je een token en kopieer je kant-en-klare instructies voor je agent. Daar download je ook de volledige handleiding als `SKILL.md`. De agent kan die handleiding ook zelf lezen op https://bookdroplist.vercel.app/agent.md (`?lang=en` voor Engels).
 
 ## Installeren
 
@@ -20,25 +20,24 @@ Of zonder installeren: `node leesplank.mjs <command>`. Vanuit deze repo: `node c
 
 ## Inloggen
 
-Inloggen gaat met een magic link, net als op de site:
+**Met een API-token (het makkelijkst, ook voor agents).** Maak er een op je profiel, onder **API & CLI** (https://bookdroplist.vercel.app/profiel#api). Je ziet het token maar één keer. Daar zie je ook wanneer elk token voor het laatst is gebruikt, en je kunt het daar intrekken.
+
+```sh
+export LEESPLANK_TOKEN=lp_…          # per sessie, of in de omgeving van je agent
+leesplank login --token -            # of eenmalig opslaan: plak het token op stdin
+```
+
+Een token kan geen nieuwe tokens maken. Is het ingetrokken, dan stopt het meteen met werken (exitcode 2).
+
+**Met een magic link**, net als op de site:
 
 ```sh
 leesplank login jij@voorbeeld.nl        # stuurt de mail en wacht (max. 15 min) tot de link is geopend
 ```
 
-Open de link uit de mail op welk apparaat dan ook. De terminal is daarna ingelogd en de browser ziet "Ingelogd in de terminal".
+Open de link uit de mail op welk apparaat dan ook. Voor een agent kan het in twee stappen: eerst `login … --no-wait`, en nadat de link geopend is `login --wait`. Logt de link toch de browser in? Gebruik dan `leesplank login --link "<link>"`.
 
-Voor een agent die niet 15 minuten kan blijven wachten:
-
-```sh
-leesplank login jij@voorbeeld.nl --no-wait   # stuurt alleen de mail
-# ... de mens opent de link ...
-leesplank login --wait                       # haalt de sessie op
-```
-
-Logt de link toch de browser in, in plaats van de terminal? Kopieer dan de link uit de mail en geef hem mee: `leesplank login --link "<link>"`.
-
-De sessie staat in `~/.config/leesplank/session.json` (rechten 0600) en wordt vanzelf ververst. Andere plek: `LEESPLANK_HOME=/pad`. Heb je al een access token, dan kun je ook `LEESPLANK_ACCESS_TOKEN=<jwt>` zetten. `leesplank logout` logt uit.
+De sessie staat in `~/.config/leesplank/session.json` (rechten 0600). Een andere plek kies je met `LEESPLANK_HOME=/pad`. `leesplank logout` logt uit.
 
 ## Commando's
 

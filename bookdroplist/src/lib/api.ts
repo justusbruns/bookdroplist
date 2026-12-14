@@ -8,14 +8,9 @@ import { newSlug } from './lists'
 import { checkHandle, suggestHandle } from './handle'
 import { DESCRIPTION_MAX } from './types'
 import { getLocale } from './locale'
-import type { Both } from './i18n'
 
-/** An error for the browser, in both languages; handle() answers in the visitor's */
-export class HttpError extends Error {
-  constructor(public status: number, public text: Both) {
-    super(text.en)
-  }
-}
+import { HttpError } from './errors'
+export { HttpError }
 
 export async function db(): Promise<SupabaseClient> {
   const client = await createSupabaseServerClient()
