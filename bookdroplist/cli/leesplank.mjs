@@ -152,7 +152,18 @@ function saveSession(s) {
 }
 
 /** A fresh access token, refreshed when it is about to expire; null when logged out */
+const API_TOKEN = /^lp_[0-9a-f]{48}$/
+/** An API token in use: LEESPLANK_TOKEN, or one saved by `login --token` */
+function apiToken() {
+  const env = process.env.LEESPLANK_TOKEN?.trim()
+  if (env) return env
+  const s = readJson(SESSION_FILE)
+  return s?.api_token && (!s.site || s.site === SITE) ? s.api_token : null
+}
+
 async function accessToken() {
+  const token = apiToken()
+  if (token) return token
   if (process.env.LEESPLANK_ACCESS_TOKEN) return process.env.LEESPLANK_ACCESS_TOKEN
   const s = readJson(SESSION_FILE)
   if (!s?.refresh_token) return null
@@ -188,6 +199,7 @@ async function api(method, path, { body, form, auth: needAuth = false, stream = 
   })
   if (!r.ok) {
     const data = await r.json().catch(() => ({}))
+    if (r.status === 401 && apiToken()) throw new CliError(`This API token does not work (anymore). Make a new one on ${SITE}/profiel under "API & CLI".`, 2, { status: 401 })
     throw new CliError(data.error || `HTTP ${r.status} for ${method} ${url.pathname}`, r.status === 401 ? 2 : 1, { status: r.status })
   }
   if (stream) return r
@@ -405,7 +417,8 @@ function command(name, usage, description, fn) {
 
 // --- Account ---------------------------------------------------------------
 
-command('login', 'login <email> [--no-wait] | login --wait | login --link <link from the email>', 'Log in with a magic link. Open the link from the email on any device; this command waits until you do (up to 15 minutes).', async ({ pos, flags }) => {
+command('login', 'login --token <lp_…|-> | login <email> [--no-wait] | login --wait | login --link <link from the email>', 'Log in with an API token from your profile ("API & CLI"; - reads it from stdin), or with a magic link: open the link from the email on any device; this command waits until you do (up to 15 minutes). Instead of logging in you can also set LEESPLANK_TOKEN.', async ({ pos, flags }) => {
+  if (flags.token) return loginWithToken(flags.token === true || str(flags.token) === '-' ? readFileSync(0, 'utf8') : str(flags.token))
   if (flags.link) return loginWithLink(str(flags.link))
   if (flags.wait) return waitForLogin()
   const email = pos[0]
@@ -429,6 +442,16 @@ command('login', 'login <email> [--no-wait] | login --wait | login --link <link 
   if (flags['no-wait']) return out({ ok: true, waiting: true, email, next: 'leesplank login --wait' }, 'Run `leesplank login --wait` after opening the link.')
   return waitForLogin()
 })
+
+/** Save an API token after checking it works; the token itself is never printed */
+async function loginWithToken(raw) {
+  const token = String(raw ?? '').trim()
+  if (!API_TOKEN.test(token)) throw new CliError(`That is not a Leesplank API token (lp_…). Make one on ${SITE}/profiel under "API & CLI".`)
+  process.env.LEESPLANK_TOKEN = token
+  const who = await me()
+  writeJson(SESSION_FILE, { site: SITE, api_token: token, email: who.email, user_id: who.userId })
+  return out({ ok: true, email: who.email, userId: who.userId, site: SITE, via: 'api token' }, `Logged in as ${who.email} (API token)`)
+}
 
 async function waitForLogin() {
   const p = readJson(PENDING_FILE)
@@ -493,7 +516,7 @@ async function loginWithLink(link) {
 
 command('logout', 'logout', 'Log out on this computer.', async () => {
   const s = readJson(SESSION_FILE)
-  if (s?.access_token) await auth('/logout?scope=local', {}, { Authorization: `Bearer ${s.access_token}` }).catch(() => null)
+  if (s?.access_token && !s.api_token) await auth('/logout?scope=local', {}, { Authorization: `Bearer ${s.access_token}` }).catch(() => null)
   rmSync(SESSION_FILE, { force: true })
   return out({ ok: true }, 'Logged out')
 })
@@ -844,7 +867,7 @@ A <book> on a list is its number (see show), its entry id or a piece of its titl
 
 Output is JSON with --json, or whenever stdout is not a terminal.
 Exit codes: 0 ok, 1 error, 2 not logged in.
-Session: ${SESSION_FILE} (or set LEESPLANK_HOME). Other site: LEESPLANK_SITE or --site.`
+Session: ${SESSION_FILE} (or set LEESPLANK_HOME). API token: LEESPLANK_TOKEN=lp_… (make one on your profile, under "API & CLI"). Other site: LEESPLANK_SITE or --site.`
 
 // ---------------------------------------------------------------------------
 

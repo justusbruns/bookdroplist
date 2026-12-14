@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { Bot, ChevronRight, Library, LogOut } from 'lucide-react'
+import { ChevronRight, Library, LogOut } from 'lucide-react'
 import { getSession } from '@/lib/session'
 import { db, ensureHandle } from '@/lib/api'
 import { getMyLists } from '@/lib/lists'
@@ -10,6 +10,10 @@ import NameForm from '@/components/profile/NameForm'
 import PublicPage from '@/components/profile/PublicPage'
 import { suggestHandle } from '@/lib/handle'
 import ThemeToggle from '@/components/ThemeToggle'
+import ApiSection, { type ApiToken } from '@/components/profile/ApiSection'
+import { apiTokensReady } from '@/lib/apiTokens'
+import { agentPrompt } from '@/lib/agent'
+import { siteOrigin } from '@/lib/site'
 import LanguageSelect from '@/components/i18n/LanguageSelect'
 import type { Metadata } from 'next'
 import { messages } from '@/lib/i18n'
@@ -23,8 +27,6 @@ const m = messages(
     language: 'Taal',
     appearance: 'Weergave',
     logout: 'Uitloggen',
-    agents: 'Agents',
-    agentsHint: 'Laat een AI-agent je lijsten bijhouden',
   },
   {
     title: 'Profile',
@@ -33,8 +35,6 @@ const m = messages(
     language: 'Language',
     appearance: 'Appearance',
     logout: 'Log out',
-    agents: 'Agents',
-    agentsHint: 'Let an AI agent keep your lists',
   },
 )
 
@@ -49,7 +49,7 @@ export default async function ProfilePage() {
   const t = m[locale]
 
   const client = await db()
-  const [{ data: me }, lists, handle] = await Promise.all([
+  const [{ data: me }, lists, handle, { data: tokenRows }, origin] = await Promise.all([
     client
       .from('users')
       .select('display_name, handle')
@@ -58,7 +58,15 @@ export default async function ProfilePage() {
     getMyLists(client, session.userId),
     // Makes sure there is a handle, so the public page below already exists
     ensureHandle(client, session.userId, session.email),
+    client
+      .from('api_tokens')
+      .select('id, name, token_prefix, created_at, last_used_at')
+      .is('revoked_at', null)
+      .order('created_at', { ascending: false }),
+    siteOrigin(),
   ])
+  const tokens: ApiToken[] = (tokenRows ?? []).map((r) => ({ id: r.id, name: r.name, prefix: r.token_prefix, createdAt: r.created_at, lastUsedAt: r.last_used_at }))
+  const site = (process.env.NEXT_PUBLIC_SITE_URL || origin).replace(/\/+$/, '')
   const name = me?.display_name ?? null
   const books = lists.reduce((n, l) => n + l.bookCount, 0)
 
@@ -95,15 +103,6 @@ export default async function ProfilePage() {
         <ChevronRight className="size-5 text-muted-foreground" />
       </Link>
 
-      <Link href="/profiel/agents" className="card mt-4 flex items-center gap-3 p-5 transition-colors hover:bg-muted/50">
-        <Bot className="size-5 text-primary" />
-        <span className="flex-1">
-          <span className="block font-medium">{t.agents}</span>
-          <span className="text-sm text-muted-foreground">{t.agentsHint}</span>
-        </span>
-        <ChevronRight className="size-5 text-muted-foreground" />
-      </Link>
-
       <section className="card mt-4 flex items-center justify-between gap-3 p-5">
         <label htmlFor="profile-language" className="font-medium">
           {t.language}
@@ -114,6 +113,10 @@ export default async function ProfilePage() {
       <section className="card mt-4 flex items-center justify-between gap-3 p-5">
         <span className="font-medium">{t.appearance}</span>
         <ThemeToggle className="-mr-3" />
+      </section>
+
+      <section className="card mt-4 p-5">
+        <ApiSection initialTokens={tokens} ready={apiTokensReady()} instructions={agentPrompt(locale, site)} />
       </section>
 
       <form action="/api/auth/logout" method="post" className="mt-8">
