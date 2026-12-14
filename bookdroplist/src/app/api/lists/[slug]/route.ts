@@ -1,8 +1,57 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { body as readBody, cleanDescription, handle, HttpError, ownList } from '@/lib/api'
+import { body as readBody, cleanDescription, db, handle, HttpError, ownList } from '@/lib/api'
+import { getSession } from '@/lib/session'
+import { getList, readablePath } from '@/lib/lists'
+import { siteOrigin } from '@/lib/site'
 import { placeName, roundPrivate } from '@/lib/geo'
 
 type Ctx = { params: Promise<{ slug: string }> }
+
+// One list with its books, as anyone with the link sees it (plus the
+// invitation link for its owner). For the command line and other programs.
+export const GET = handle(async (_request: NextRequest, { params }: Ctx) => {
+  const { slug } = await params
+  const [client, session] = await Promise.all([db(), getSession()])
+  const list = await getList(client, slug, session?.userId ?? null)
+  if (!list) throw new HttpError(404, { nl: 'Deze lijst bestaat niet', en: 'This list does not exist' })
+  const [readable, origin, invite] = await Promise.all([
+    readablePath(client, list),
+    siteOrigin(),
+    list.isOwner
+      ? client.from('list_invites').select('token').eq('list_id', list.id).maybeSingle<{ token: string }>()
+      : Promise.resolve({ data: null }),
+  ])
+  return NextResponse.json({
+    slug: list.slug,
+    title: list.title,
+    description: list.description,
+    url: `${origin}${readable ?? `/l/${list.slug}`}`,
+    isPublic: list.isPublic,
+    tipsWelcome: list.open,
+    isOwner: list.isOwner,
+    canManage: list.canManage,
+    location: list.latitude === null ? null : { kind: list.locationKind, name: list.locationName, lat: list.latitude, lng: list.longitude },
+    team: list.team.map((m) => ({ name: m.name, handle: m.handle, isOwner: m.isOwner, ...(list.isOwner ? { userId: m.userId } : {}) })),
+    inviteUrl: invite.data ? `${origin}/mee/${invite.data.token}` : null,
+    createdAt: list.createdAt,
+    updatedAt: list.updatedAt,
+    books: list.entries.map((e) => ({
+      entryId: e.id,
+      bookId: e.bookId,
+      title: e.title,
+      author: e.author || null,
+      year: e.year,
+      publisher: e.publisher,
+      coverUrl: e.coverUrl,
+      openLibraryWorkId: e.workId,
+      note: e.note,
+      addedAt: e.addedAt,
+      addedBy: e.addedBy,
+      mine: e.mine,
+      source: e.source,
+    })),
+  })
+})
 
 // Title, description, public or not, who may add books, location
 export const PATCH = handle(async (request: NextRequest, { params }: Ctx) => {

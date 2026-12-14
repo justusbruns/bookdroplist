@@ -14,6 +14,20 @@ export async function GET(request: NextRequest) {
   const next = safeRedirectPath(params.get('next') ?? params.get('redirect'))
   const to = (path: string) => NextResponse.redirect(new URL(path, request.url))
 
+  // A link asked for by the command line: this browser is not logged in, the
+  // one-time credential goes to the waiting CLI, which makes its own session
+  const cli = /^\/cli\/([a-z0-9]{24,64})$/.exec(next)
+  if (cli) {
+    const supabase = await createSupabaseServerClient()
+    const kind = code ? 'code' : tokenHash && type && /^[a-z_]{3,20}$/.test(type) ? `token_hash:${type}` : null
+    const credential = code ?? tokenHash
+    const { data: delivered } =
+      supabase && kind && credential
+        ? await supabase.rpc('deliver_cli_login', { p_code: cli[1], p_kind: kind, p_credential: credential })
+        : { data: false }
+    return to(delivered ? '/cli' : '/cli?fout=1')
+  }
+
   try {
     const supabase = await createSupabaseServerClient()
     const result = !supabase

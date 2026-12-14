@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
+import { createClient } from '@supabase/supabase-js'
+import { cookies, headers } from 'next/headers'
 import { cache } from 'react'
 import { supabaseEnv } from './env'
 
@@ -12,6 +13,16 @@ export const createSupabaseServerClient = cache(async function createSupabaseSer
   const cookieStore = await cookies()
   const env = supabaseEnv()
   if (!env) return null
+
+  // The command line (and agents using it) sends the user's own Supabase
+  // access token instead of cookies; RLS treats it exactly the same
+  const token = await bearerToken()
+  if (token) {
+    return createClient(env.url, env.anonKey, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    })
+  }
 
   return createServerClient(env.url, env.anonKey, {
     cookies: {
@@ -26,4 +37,11 @@ export const createSupabaseServerClient = cache(async function createSupabaseSer
       },
     },
   })
+})
+
+/** A Supabase access token sent as "Authorization: Bearer …", or null */
+export const bearerToken = cache(async function bearerToken(): Promise<string | null> {
+  const value = (await headers()).get('authorization') ?? ''
+  const match = /^Bearer\s+([A-Za-z0-9._-]+)$/.exec(value)
+  return match ? match[1] : null
 })

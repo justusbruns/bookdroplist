@@ -1,0 +1,10 @@
+{
+  "name": "leesplank-cli",
+  "version": "1.0.0",
+  "description": "Leesplank book lists from the command line, for people and AI agents",
+  "type": "module",
+  "bin": { "leesplank": "leesplank.mjs" },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED",
+  "private": true
+}

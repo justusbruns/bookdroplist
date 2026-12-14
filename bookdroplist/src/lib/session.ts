@@ -1,6 +1,6 @@
 import { cache } from 'react'
 import { unstable_rethrow } from 'next/navigation'
-import { createSupabaseServerClient } from './supabase'
+import { bearerToken, createSupabaseServerClient } from './supabase'
 
 export interface SessionData {
   userId: string
@@ -16,7 +16,8 @@ export const getSession = cache(async function getSession(): Promise<SessionData
     // getClaims() verifies the token: locally with the project's signing keys
     // when they are asymmetric (no network call), else via Supabase Auth.
     // getSession() alone would trust whatever is in the cookie.
-    const { data, error } = await supabase.auth.getClaims()
+    // A token from the command line is checked the same way as a cookie
+    const { data, error } = await supabase.auth.getClaims((await bearerToken()) ?? undefined)
     const claims = data?.claims
     if (error || !claims?.sub || typeof claims.email !== 'string' || !claims.email) {
       return null
