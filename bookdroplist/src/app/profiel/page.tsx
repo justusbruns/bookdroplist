@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { ChevronRight, Library, LogOut } from 'lucide-react'
+import { Bot, ChevronRight, Library, LogOut } from 'lucide-react'
 import { getSession } from '@/lib/session'
 import { db, ensureHandle } from '@/lib/api'
 import { getMyLists } from '@/lib/lists'
@@ -23,6 +23,8 @@ const m = messages(
     language: 'Taal',
     appearance: 'Weergave',
     logout: 'Uitloggen',
+    agents: 'Agents',
+    agentsHint: 'Laat een AI-agent je lijsten bijhouden',
   },
   {
     title: 'Profile',
@@ -31,6 +33,8 @@ const m = messages(
     language: 'Language',
     appearance: 'Appearance',
     logout: 'Log out',
+    agents: 'Agents',
+    agentsHint: 'Let an AI agent keep your lists',
   },
 )
 
@@ -87,6 +91,15 @@ export default async function ProfilePage() {
           <span className="text-sm text-muted-foreground">
             {t.listCount(lists.length)} · {bookCount(books, locale)}
           </span>
+        </span>
+        <ChevronRight className="size-5 text-muted-foreground" />
+      </Link>
+
+      <Link href="/profiel/agents" className="card mt-4 flex items-center gap-3 p-5 transition-colors hover:bg-muted/50">
+        <Bot className="size-5 text-primary" />
+        <span className="flex-1">
+          <span className="block font-medium">{t.agents}</span>
+          <span className="text-sm text-muted-foreground">{t.agentsHint}</span>
         </span>
         <ChevronRight className="size-5 text-muted-foreground" />
       </Link>
