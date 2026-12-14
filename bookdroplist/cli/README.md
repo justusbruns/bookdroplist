@@ -4,6 +4,10 @@ Alles wat je op https://bookdroplist.vercel.app doet, kan ook vanaf de terminal:
 
 Je hebt alleen Node 18 of nieuwer nodig. Er zijn geen dependencies.
 
+## Instructies voor je agent
+
+Op de site staan kant-en-klare instructies voor een AI-agent: **Profiel → Agents** (https://bookdroplist.vercel.app/profiel/agents). Je kunt ze kopiëren, als `SKILL.md` downloaden, of de agent ze zelf laten lezen op https://bookdroplist.vercel.app/agent.md (`?lang=en` voor Engels).
+
 ## Installeren
 
 ```sh
