@@ -385,7 +385,7 @@ export function nameSlug(name: string): string {
  * The readable names of an owner's public lists, by share slug. The same name
  * twice: the older list keeps it, the next gets -2, -3 …
  */
-async function publicNames(db: Db, ownerId: string): Promise<Map<string, string>> {
+export async function publicNames(db: Db, ownerId: string): Promise<Map<string, string>> {
   const { data } = await db
     .from('lists')
     .select('share_url, name')
@@ -427,4 +427,20 @@ export async function slugByLegacy(db: Db, legacy: string): Promise<string | nul
 export async function slugByName(db: Db, ownerId: string, name: string): Promise<string | null> {
   for (const [slug, n] of await publicNames(db, ownerId)) if (n === name) return slug
   return null
+}
+
+/** A list as the command line shows it in an overview */
+export function summaryJson(l: ListSummary) {
+  return {
+    slug: l.slug,
+    title: l.title,
+    description: l.description,
+    bookCount: l.bookCount,
+    isPublic: l.isPublic,
+    tipsWelcome: l.open,
+    shared: l.shared,
+    location: l.locationName,
+    updatedAt: l.updatedAt,
+    ...(l.owner ? { owner: l.owner } : {}),
+  }
 }
