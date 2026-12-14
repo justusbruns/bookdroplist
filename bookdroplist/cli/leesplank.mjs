@@ -109,7 +109,8 @@ async function siteConfig() {
     throw new CliError(`Cannot reach ${SITE}: ${e.message}`)
   })
   if (!r.ok) throw new CliError(`${SITE} has no command line support (HTTP ${r.status})`)
-  configCache = await r.json()
+  const c = await r.json()
+  configCache = { ...c, supabaseUrl: String(c.supabaseUrl ?? '').trim().replace(/\/+$/, ''), anonKey: String(c.anonKey ?? '').trim() }
   return configCache
 }
 
