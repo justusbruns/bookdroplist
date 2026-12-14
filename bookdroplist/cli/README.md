@@ -6,7 +6,7 @@ Je hebt alleen Node 18 of nieuwer nodig. Er zijn geen dependencies.
 
 ## Instructies voor je agent
 
-Op je profiel, onder **API & CLI**, maak je een token en kopieer je kant-en-klare instructies voor je agent. Daar download je ook de volledige handleiding als `SKILL.md`. De agent kan die handleiding ook zelf lezen op https://bookdroplist.vercel.app/agent.md (`?lang=en` voor Engels).
+Op je profiel, onder **API & CLI**, maak je een token en kopieer je kant-en-klare instructies voor je agent. Daar staat ook een link naar de volledige handleiding, die de agent zelf kan lezen op https://bookdroplist.vercel.app/agent.md (`?lang=en` voor Engels).
 
 ## Installeren
 
