@@ -2,8 +2,7 @@ import type { Locale } from './i18n'
 
 /**
  * Instructions for an AI agent that works with Leesplank through the
- * command line: the full guide, served at /agent.md (linked from the profile), and
- * downloadable as a skill (SKILL.md, with the frontmatter agents read).
+ * command line: the full guide, served at /agent.md and linked from the profile.
  */
 export function agentInstructions(locale: Locale, site: string): string {
   const s = site.replace(/\/+$/, '')
@@ -11,12 +10,7 @@ export function agentInstructions(locale: Locale, site: string): string {
 }
 
 function dutch(site: string) {
-  return `---
-name: leesplank
-description: Boekenlijsten bijhouden op Leesplank (${site}) met de leesplank-CLI. Gebruik dit als de gebruiker boeken op een lijst wil zetten, een lijst wil maken, bekijken, delen of samen bijhouden, een foto van een boekenkast of een Goodreads-export wil inlezen, of wil weten welke boeken er op een lijst staan.
----
-
-# Leesplank
+  return `# Leesplank
 
 Leesplank (${site}) is een app voor boekenlijsten: lijsten maken, boeken erop zetten, ze delen of samen bijhouden. Met de command line tool \`leesplank\` kun je alles wat de site kan.
 
@@ -87,12 +81,7 @@ Zonder token kan het ook met een magic link:
 }
 
 function english(site: string) {
-  return `---
-name: leesplank
-description: Keep book lists on Leesplank (${site}) with the leesplank CLI. Use this when the user wants to put books on a list, make, view, share or keep a list together, read in a photo of a bookcase or a Goodreads export, or know which books are on a list.
----
-
-# Leesplank
+  return `# Leesplank
 
 Leesplank (${site}) is an app for book lists: make lists, put books on them, share them or keep them together. The command line tool \`leesplank\` can do everything the site can.
 

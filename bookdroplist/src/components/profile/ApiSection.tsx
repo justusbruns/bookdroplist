@@ -21,7 +21,7 @@ const m = messages(
     title: 'API & CLI',
     intro: 'Laat je eigen AI-agent of een script je lijsten bijhouden met de Leesplank-CLI. Alles wat je op de site kunt, werkt daar ook.',
     notReady: 'API-tokens zijn nog niet actief op deze server. Je agent kan wel inloggen met een link in je mail (zie de handleiding).',
-    namePlaceholder: 'Naam, bijv. Claude',
+    namePlaceholder: 'Naam, bijv. "Mijn agent"',
     name: 'Naam van het token',
     defaultName: 'Mijn agent',
     create: 'Token maken',
@@ -37,18 +37,17 @@ const m = messages(
     cancel: 'Annuleer',
     revokeFailed: 'Intrekken lukte niet',
     agentTitle: 'Instructies voor je agent',
-    agentHint: 'Plak dit in je agent (Claude, ChatGPT, een script…) en geef hem je token op een veilige manier, bijvoorbeeld als de omgevingsvariabele LEESPLANK_TOKEN.',
+    agentHint: 'Plak dit in je agent of script en geef hem je token op een veilige manier, bijvoorbeeld als de omgevingsvariabele LEESPLANK_TOKEN.',
     copyInstructions: 'Kopieer instructies',
     copied: 'Gekopieerd',
     guide: 'Volledige handleiding',
-    skill: 'Als skill (SKILL.md)',
     downloadCli: 'Download de CLI',
   },
   {
     title: 'API & CLI',
     intro: 'Let your own AI agent or a script keep your lists with the Leesplank command-line tool. Everything you can do on the site works there too.',
     notReady: 'API tokens are not active on this server yet. Your agent can log in with a link in your email instead (see the guide).',
-    namePlaceholder: 'Name, e.g. Claude',
+    namePlaceholder: 'Name, e.g. "My agent"',
     name: 'Token name',
     defaultName: 'My agent',
     create: 'Create token',
@@ -64,11 +63,10 @@ const m = messages(
     cancel: 'Cancel',
     revokeFailed: "Couldn't revoke the token",
     agentTitle: 'Instructions for your agent',
-    agentHint: 'Paste this into your agent (Claude, ChatGPT, a script…) and give it your token in a safe way, for example as the LEESPLANK_TOKEN environment variable.',
+    agentHint: 'Paste this into your agent or script and give it your token in a safe way, for example as the LEESPLANK_TOKEN environment variable.',
     copyInstructions: 'Copy instructions',
     copied: 'Copied',
     guide: 'Full guide',
-    skill: 'As a skill (SKILL.md)',
     downloadCli: 'Download the CLI',
   },
 )
@@ -206,9 +204,6 @@ export default function ApiSection({ initialTokens, ready, instructions }: { ini
           </Button>
           <a href={`/agent.md?lang=${locale}`} target="_blank" rel="noreferrer" className={link}>
             {t.guide}
-          </a>
-          <a href={`/agent.md?lang=${locale}&download=1`} download="SKILL.md" className={link}>
-            {t.skill}
           </a>
           <a href="/leesplank.mjs" download className={link}>
             {t.downloadCli}
