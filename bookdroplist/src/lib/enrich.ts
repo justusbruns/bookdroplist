@@ -47,15 +47,15 @@ const COVERS_PER_VIEW = 4
  * unreachable when the book was saved, or know the book only later. Runs
  * after the response; upsert_work fills a missing cover and keeps an existing one.
  */
-export async function fillCovers(client: SupabaseClient, bookIds: string[]): Promise<void> {
-  const ids = [...new Set(bookIds)].filter((id) => !coverTried.has(id)).slice(0, COVERS_PER_VIEW)
+export async function fillCovers(client: SupabaseClient, bookIds: string[], limit = COVERS_PER_VIEW): Promise<void> {
+  const ids = [...new Set(bookIds)].filter((id) => !coverTried.has(id)).slice(0, limit)
   if (!ids.length) return
   ids.forEach((id) => coverTried.add(id))
   const { data: books } = await client.from('books').select('title, author, isbn').in('id', ids).is('cover_url', null)
   await mapLimit(books ?? [], CONCURRENCY, async (b: { title: string; author: string; isbn: string | null }) => {
     try {
-      const save = (cover: string) =>
-        client.rpc('upsert_work', { p_work_id: null, p_title: b.title, p_author: b.author, p_cover_url: cover })
+      const save = (cover: string | null, isbn?: string | null) =>
+        client.rpc('upsert_work', { p_work_id: null, p_title: b.title, p_author: b.author, p_cover_url: cover, p_isbn: isbn ?? null })
       // A book with its own ISBN: that edition's cover
       const isbn = b.isbn ? normalizeIsbn(b.isbn) : null
       const byIsbn = isbn ? await coverForIsbns([isbn]) : null
@@ -63,10 +63,12 @@ export async function fillCovers(client: SupabaseClient, bookIds: string[]): Pro
 
       const author = /^(onbekend|unknown)$/i.test(b.author) ? undefined : b.author
       const work = await resolveWork(b.title, author)
-      if (!work?.coverUrl || !sameTitle(work.title, b.title)) return
+      if (!work || !sameTitle(work.title, b.title)) return
       // A publisher was checked by resolveWork itself
       if (!publisherIn(author) && !authorFits(author, work.author, b.title, work.title)) return
-      await save(work.coverUrl)
+      // The ISBN too, also without a cover: the next look asks by ISBN
+      const found = work.isbn && !b.isbn ? normalizeIsbn(work.isbn) : null
+      if (work.coverUrl || found) await save(work.coverUrl, found)
     } catch (error) {
       console.error('Cover lookup failed', b.title, error)
     }
@@ -113,6 +115,7 @@ export async function verifyEntries(client: SupabaseClient, listId: string, entr
         p_author: author,
         p_cover_url: work.coverUrl,
         p_publication_year: work.year,
+        p_isbn: work.isbn ? normalizeIsbn(work.isbn) : null,
       })
       if (error || !bookId || bookId === e.bookId) return
       const { error: moveError } = await client.from('list_books').update({ book_id: bookId }).eq('id', e.id).eq('list_id', listId)

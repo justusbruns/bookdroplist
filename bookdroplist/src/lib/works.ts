@@ -195,18 +195,20 @@ export async function resolveWork(title: string, author?: string): Promise<WorkC
   let other =
     sameBook(name, author, withCover(google)) ??
     sameBook(name, author, withCover(await inventaireWorks([title, author].filter(Boolean).join(' '), 3)))
+  const editions = sameBooks(name, author, google)
   if (!other?.coverUrl) {
-    const editions = sameBooks(name, author, google)
     const cover = await coverForIsbns([other?.isbn, ...editions.map((e) => e.isbn)])
     if (cover) other = { ...(other ?? editions[0]), coverUrl: cover }
   }
+  // An ISBN to keep with the book, so later lookups can ask by edition
+  const isbn = ol?.isbn ?? other?.isbn ?? editions.find((e) => e.isbn)?.isbn ?? null
   // The e-book's cover, as a last resort
   if (!other?.coverUrl) {
     const ebook = sameBook(name, author, (await appleBooks([title, author].filter(Boolean).join(' '))).filter((c) => c.coverUrl))
     if (ebook) other = other ? { ...other, coverUrl: ebook.coverUrl } : ebook
   }
-  if (!ol) return other ?? null
-  return { ...ol, coverUrl: other?.coverUrl ?? null }
+  if (!ol) return other ? { ...other, isbn } : null
+  return { ...ol, coverUrl: other?.coverUrl ?? null, isbn }
 }
 
 /** Inventaire also returns popular works that merely share a word with the query */

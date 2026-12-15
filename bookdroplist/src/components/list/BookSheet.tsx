@@ -10,6 +10,7 @@ import Alert from '../ui/Alert'
 import Sheet from '../ui/Sheet'
 import SaveToList, { type MyList } from './SaveToList'
 import { NoteAction, NoteBox } from './EntryNote'
+import { CoverUpload } from './CoverUpload'
 import { ActionList, ActionRow } from '../ui/ActionList'
 import type { BookItem } from './ListBooks'
 import { api, errorText } from '@/lib/client'
@@ -76,6 +77,7 @@ export default function BookSheet({ entry, canRemove, canManage, slug, signedIn,
   const alsoOn = (mine ?? []).filter((l) => l.has && l.slug !== slug)
   const [more, setMore] = useState(false)
   const [note, setNote] = useState(entry.note)
+  const [coverUrl, setCoverUrl] = useState(entry.coverUrl)
   const t = m[locale]
   // The names come from the server in Dutch: "jou" for yourself, "iemand" for no name
   const addedByName = entry.mine ? t.you : entry.addedBy?.name
@@ -96,7 +98,7 @@ export default function BookSheet({ entry, canRemove, canManage, slug, signedIn,
   return (
     <Sheet label={entry.title} onClose={onClose}>
       <div className="flex gap-4 pr-6">
-        <BookCover title={entry.title} author={entry.author} coverUrl={entry.coverUrl} className="w-28 shrink-0" />
+        <BookCover key={coverUrl} title={entry.title} author={entry.author} coverUrl={coverUrl} className="w-28 shrink-0" />
         <div className="min-w-0 pt-1">
           <h2 className="font-serif text-xl font-semibold leading-tight">{entry.title}</h2>
           {entry.author && <p className="mt-1 text-sm text-muted-foreground">{entry.author}</p>}
@@ -187,6 +189,9 @@ export default function BookSheet({ entry, canRemove, canManage, slug, signedIn,
 
       <ActionList className="mt-4">
         {canManage && <NoteAction entryId={entry.id} note={note} onSaved={setNote} />}
+        {canManage && (!coverUrl || isOwnCover(coverUrl)) && (
+          <CoverUpload bookId={entry.bookId} hasCover={!!coverUrl} onUploaded={setCoverUrl} onError={setError} />
+        )}
         <SaveToList bookIds={[entry.bookId]} currentSlug={slug} signedIn={signedIn} initialLists={mine} copy={canManage} />
         {canManage && (
           <SaveToList
@@ -225,6 +230,9 @@ export default function BookSheet({ entry, canRemove, canManage, slug, signedIn,
     </Sheet>
   )
 }
+
+/** A photo someone uploaded (only its uploader may replace it; the server checks who) */
+const isOwnCover = (url: string) => url.includes('/storage/v1/object/public/covers/')
 
 interface About {
   text: string
