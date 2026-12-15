@@ -439,7 +439,8 @@ command('login', 'login --token <rg_…|-> | login <email> [--no-wait] | login -
   const challenge = createHash('sha256').update(verifier).digest('base64url')
   await rpc('start_cli_login', { p_code: code, p_secret_hash: createHash('sha256').update(secret).digest('hex') })
   writeJson(PENDING_FILE, { site: SITE, code, secret, verifier, email, started: Date.now() })
-  const back = new URL('/api/auth/verify', SITE)
+  // The site's own address: the one its sign-in settings allow
+  const back = new URL('/api/auth/verify', (await siteConfig()).site || SITE)
   back.searchParams.set('next', `/cli/${code}`)
   await auth(`/otp?redirect_to=${encodeURIComponent(back.toString())}`, {
     email: email.trim().toLowerCase(),

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { body, db, handle, HttpError } from '@/lib/api'
 import { safeRedirectPath } from '@/lib/redirect'
+import { PINNED_SITE, SITE_URL } from '@/lib/brand'
 
 // Send a magic link. Supabase Auth sends the email and enforces its own rate limits.
 export const POST = handle(async (request: NextRequest) => {
@@ -8,8 +9,8 @@ export const POST = handle(async (request: NextRequest) => {
   if (typeof email !== 'string' || !email.includes('@')) throw new HttpError(400, { nl: 'Vul een geldig e-mailadres in', en: 'Enter a valid email address' })
 
   // The link in the email comes back to /api/auth/verify on this site.
-  // NEXT_PUBLIC_SITE_URL pins the domain; otherwise the request's own origin is used.
-  const callback = new URL('/api/auth/verify', process.env.NEXT_PUBLIC_SITE_URL || request.nextUrl.origin)
+  // The site's own domain in production; otherwise the request's own origin
+  const callback = new URL('/api/auth/verify', PINNED_SITE ? SITE_URL : request.nextUrl.origin)
   callback.searchParams.set('next', safeRedirectPath(typeof redirect === 'string' ? redirect : null))
 
   const { error } = await (await db()).auth.signInWithOtp({
