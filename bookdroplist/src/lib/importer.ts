@@ -10,7 +10,7 @@ import type { Read } from './recognize'
 // Goodreads shelf, an Open Library list, a bookshop page. What comes out is
 // the same as from a photo (reads to match), plus ISBNs found on the page.
 
-const USER_AGENT = 'Mozilla/5.0 (compatible; Leesplank/1.0; +https://bookdroplist.vercel.app)'
+const USER_AGENT = 'Mozilla/5.0 (compatible; Rangeur/1.0; +https://bookdroplist.vercel.app)'
 const MAX_BYTES = 3 * 1024 * 1024
 const MAX_REDIRECTS = 4
 const MAX_TEXT = 40_000

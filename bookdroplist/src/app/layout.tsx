@@ -16,12 +16,12 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
 
 const m = messages(
   {
-    title: 'Leesplank: deel je boeken',
+    title: 'Rangeur: deel je boeken',
     description:
       'Maak een foto van je boekenkast en krijg meteen een lijst van je boeken, om te delen of op je eigen pagina te zetten.',
   },
   {
-    title: 'Leesplank: share your books',
+    title: 'Rangeur: share your books',
     description:
       'Take a photo of your bookcase and get a list of your books right away, to share or to put on your own page.',
   },
@@ -31,15 +31,15 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale()
   const t = m[locale]
   return {
-    title: { default: t.title, template: '%s · Leesplank' },
+    title: { default: t.title, template: '%s · Rangeur' },
     description: t.description,
     metadataBase: new URL(siteUrl),
-    applicationName: 'Leesplank',
+    applicationName: 'Rangeur',
     openGraph: {
       type: 'website',
       locale: locale === 'en' ? 'en_GB' : 'nl_NL',
       alternateLocale: locale === 'en' ? 'nl_NL' : 'en_GB',
-      siteName: 'Leesplank',
+      siteName: 'Rangeur',
     },
     icons: {
       icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }, { url: '/favicon.ico', sizes: '32x32' }],

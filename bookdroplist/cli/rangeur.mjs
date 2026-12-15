@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Leesplank on the command line: everything the site can do, for people and
+// Rangeur on the command line: everything the site can do, for people and
 // for AI agents. One file, no dependencies, Node 18 or newer.
 //
-//   leesplank help            all commands
-//   leesplank login <email>   log in with a magic link
+//   rangeur help            all commands
+//   rangeur login --token   log in with an API token (or set RANGEUR_TOKEN)
 //
 // Output is JSON when --json is given or when stdout is not a terminal (an
 // agent, a pipe), and readable text otherwise.
@@ -13,9 +13,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, statSync } 
 import { homedir } from 'node:os'
 import { basename, extname, join } from 'node:path'
 
-const VERSION = '1.0.0'
+const VERSION = '1.1.0'
 const DEFAULT_SITE = 'https://bookdroplist.vercel.app'
-const UA = `leesplank-cli/${VERSION} (+${DEFAULT_SITE})`
+const UA = `rangeur-cli/${VERSION} (+${DEFAULT_SITE})`
 
 // ---------------------------------------------------------------------------
 // Arguments
@@ -83,7 +83,11 @@ const note = (msg) => process.stderr.write(msg + '\n')
 // Config and session
 // ---------------------------------------------------------------------------
 
-const HOME = process.env.LEESPLANK_HOME || join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'leesplank')
+/** RANGEUR_<name>, or the name this tool had before (LEESPLANK_<name>) */
+const env = (name) => process.env[`RANGEUR_${name}`] ?? process.env[`LEESPLANK_${name}`]
+const CONFIG = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
+// A session saved before the rename (~/.config/leesplank) keeps working
+const HOME = env('HOME') || (existsSync(join(CONFIG, 'rangeur')) || !existsSync(join(CONFIG, 'leesplank')) ? join(CONFIG, 'rangeur') : join(CONFIG, 'leesplank'))
 const SESSION_FILE = join(HOME, 'session.json')
 const PENDING_FILE = join(HOME, 'pending-login.json')
 
@@ -99,8 +103,8 @@ function writeJson(file, data) {
   writeFileSync(file, JSON.stringify(data, null, 2), { mode: 0o600 })
 }
 
-let SITE = (process.env.LEESPLANK_SITE || DEFAULT_SITE).replace(/\/+$/, '')
-let LANG = process.env.LEESPLANK_LANG === 'en' ? 'en' : 'nl'
+let SITE = (env('SITE') || DEFAULT_SITE).replace(/\/+$/, '')
+let LANG = env('LANG') === 'en' ? 'en' : 'nl'
 
 let configCache = null
 async function siteConfig() {
@@ -152,11 +156,11 @@ function saveSession(s) {
 }
 
 /** A fresh access token, refreshed when it is about to expire; null when logged out */
-const API_TOKEN = /^lp_[0-9a-f]{48}$/
-/** An API token in use: LEESPLANK_TOKEN, or one saved by `login --token` */
+const API_TOKEN = /^(rg|lp)_[0-9a-f]{48}$/
+/** An API token in use: RANGEUR_TOKEN, or one saved by `login --token` */
 function apiToken() {
-  const env = process.env.LEESPLANK_TOKEN?.trim()
-  if (env) return env
+  const fromEnv = env('TOKEN')?.trim()
+  if (fromEnv) return fromEnv
   const s = readJson(SESSION_FILE)
   return s?.api_token && (!s.site || s.site === SITE) ? s.api_token : null
 }
@@ -164,7 +168,7 @@ function apiToken() {
 async function accessToken() {
   const token = apiToken()
   if (token) return token
-  if (process.env.LEESPLANK_ACCESS_TOKEN) return process.env.LEESPLANK_ACCESS_TOKEN
+  if (env('ACCESS_TOKEN')) return env('ACCESS_TOKEN')
   const s = readJson(SESSION_FILE)
   if (!s?.refresh_token) return null
   if (s.site && s.site !== SITE) return null
@@ -173,7 +177,7 @@ async function accessToken() {
     const fresh = await auth('/token?grant_type=refresh_token', { refresh_token: s.refresh_token })
     return saveSession(fresh).access_token
   } catch (e) {
-    throw new CliError(`Your session has ended (${e.message}). Log in again: leesplank login <email>`, 2)
+    throw new CliError(`Your session has ended (${e.message}). Log in again: rangeur login <email>`, 2)
   }
 }
 
@@ -183,7 +187,7 @@ async function accessToken() {
 
 async function api(method, path, { body, form, auth: needAuth = false, stream = false, query } = {}) {
   const token = await accessToken()
-  if (needAuth && !token) throw new CliError('Not logged in. Run: leesplank login <email>', 2)
+  if (needAuth && !token) throw new CliError('Not logged in. Run: rangeur login <email>', 2)
   const url = new URL(path, SITE)
   for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v))
   const headers = { 'User-Agent': UA, Cookie: `lang=${LANG}`, Accept: 'application/json' }
@@ -221,7 +225,7 @@ async function me() {
  * full URL) or, among my own lists, its name.
  */
 async function resolveList(ref) {
-  if (!ref) throw new CliError('Which list? Give its code, link or name (see: leesplank lists)')
+  if (!ref) throw new CliError('Which list? Give its code, link or name (see: rangeur lists)')
   const raw = String(ref).trim()
   let path = raw
   try {
@@ -248,7 +252,7 @@ async function resolveList(ref) {
   if (exact.length + partial.length > 1) {
     throw new CliError(`More than one list matches "${raw}": ${partial.map((x) => `${x.title} (${x.slug})`).join(', ')}`)
   }
-  throw new CliError(`No list found for "${raw}" (see: leesplank lists)`)
+  throw new CliError(`No list found for "${raw}" (see: rangeur lists)`)
 }
 
 async function getList(slug) {
@@ -417,12 +421,12 @@ function command(name, usage, description, fn) {
 
 // --- Account ---------------------------------------------------------------
 
-command('login', 'login --token <lp_…|-> | login <email> [--no-wait] | login --wait | login --link <link from the email>', 'Log in with an API token from your profile ("API & CLI"; - reads it from stdin), or with a magic link: open the link from the email on any device; this command waits until you do (up to 15 minutes). Instead of logging in you can also set LEESPLANK_TOKEN.', async ({ pos, flags }) => {
+command('login', 'login --token <rg_…|-> | login <email> [--no-wait] | login --wait | login --link <link from the email>', 'Log in with an API token from your profile ("API & CLI"; - reads it from stdin), or with a magic link: open the link from the email on any device; this command waits until you do (up to 15 minutes). Instead of logging in you can also set RANGEUR_TOKEN.', async ({ pos, flags }) => {
   if (flags.token) return loginWithToken(flags.token === true || str(flags.token) === '-' ? readFileSync(0, 'utf8') : str(flags.token))
   if (flags.link) return loginWithLink(str(flags.link))
   if (flags.wait) return waitForLogin()
   const email = pos[0]
-  if (!email || !email.includes('@')) throw new CliError('Usage: leesplank login <email>')
+  if (!email || !email.includes('@')) throw new CliError('Usage: rangeur login <email>')
   const code = randomBytes(16).toString('hex')
   const secret = randomBytes(32).toString('hex')
   const verifier = randomBytes(32).toString('base64url')
@@ -438,16 +442,16 @@ command('login', 'login --token <lp_…|-> | login <email> [--no-wait] | login -
     code_challenge_method: 's256',
   })
   note(`A login link was sent to ${email}. Open it (on any device) to log in here.`)
-  note('If opening it logs in your browser instead, copy the link from the email and run: leesplank login --link "<link>"')
-  if (flags['no-wait']) return out({ ok: true, waiting: true, email, next: 'leesplank login --wait' }, 'Run `leesplank login --wait` after opening the link.')
+  note('If opening it logs in your browser instead, copy the link from the email and run: rangeur login --link "<link>"')
+  if (flags['no-wait']) return out({ ok: true, waiting: true, email, next: 'rangeur login --wait' }, 'Run `rangeur login --wait` after opening the link.')
   return waitForLogin()
 })
 
 /** Save an API token after checking it works; the token itself is never printed */
 async function loginWithToken(raw) {
   const token = String(raw ?? '').trim()
-  if (!API_TOKEN.test(token)) throw new CliError(`That is not a Leesplank API token (lp_…). Make one on ${SITE}/profiel under "API & CLI".`)
-  process.env.LEESPLANK_TOKEN = token
+  if (!API_TOKEN.test(token)) throw new CliError(`That is not a Rangeur API token (rg_…). Make one on ${SITE}/profiel under "API & CLI".`)
+  process.env.RANGEUR_TOKEN = token
   const who = await me()
   writeJson(SESSION_FILE, { site: SITE, api_token: token, email: who.email, user_id: who.userId })
   return out({ ok: true, email: who.email, userId: who.userId, site: SITE, via: 'api token' }, `Logged in as ${who.email} (API token)`)
@@ -455,7 +459,7 @@ async function loginWithToken(raw) {
 
 async function waitForLogin() {
   const p = readJson(PENDING_FILE)
-  if (!p || p.site !== SITE) throw new CliError('No login waiting. Start one: leesplank login <email>')
+  if (!p || p.site !== SITE) throw new CliError('No login waiting. Start one: rangeur login <email>')
   note('Waiting for you to open the link…')
   const until = p.started + 15 * 60 * 1000
   while (Date.now() < until) {
@@ -464,13 +468,13 @@ async function waitForLogin() {
     if (hit) return finishLogin(hit.kind, hit.credential, p.verifier)
     await new Promise((r) => setTimeout(r, 2500))
   }
-  throw new CliError('The link was not opened within 15 minutes. Start again: leesplank login <email>')
+  throw new CliError('The link was not opened within 15 minutes. Start again: rangeur login <email>')
 }
 
 async function finishLogin(kind, credential, verifier) {
   let session
   if (kind === 'code') {
-    if (!verifier) throw new CliError('This link belongs to another login attempt. Start again: leesplank login <email>')
+    if (!verifier) throw new CliError('This link belongs to another login attempt. Start again: rangeur login <email>')
     session = await auth('/token?grant_type=pkce', { auth_code: credential, code_verifier: verifier })
   } else if (kind?.startsWith('token_hash:')) {
     session = await auth('/verify', { type: kind.slice('token_hash:'.length), token_hash: credential })
@@ -511,7 +515,7 @@ async function loginWithLink(link) {
     if (next.searchParams.get('code')) return finishLogin('code', next.searchParams.get('code'), p?.verifier)
     throw new CliError(hash.get('error_description') || next.searchParams.get('error_description') || 'The link did not work (expired or used already?)')
   }
-  throw new CliError('This does not look like a Leesplank login link')
+  throw new CliError('This does not look like a Rangeur login link')
 }
 
 command('logout', 'logout', 'Log out on this computer.', async () => {
@@ -543,7 +547,7 @@ command('profile', 'profile [--name <display name>] [--handle <address>]', 'Show
 
 command('lists', 'lists', 'Your lists: your own and those you keep with others.', async () => {
   const { lists } = await me()
-  return out({ lists }, () => (lists.length ? lists.map(listLine).join('\n') : 'No lists yet. Make one: leesplank create "<name>"'))
+  return out({ lists }, () => (lists.length ? lists.map(listLine).join('\n') : 'No lists yet. Make one: rangeur create "<name>"'))
 })
 
 command('show', 'show <list>', 'One list with its books (numbered: use these numbers in other commands). Works for any list you have the link of.', async ({ pos }) => {
@@ -557,7 +561,7 @@ command('discover', 'discover [search words]', 'Public lists of everyone, most r
 })
 
 command('user', 'user <handle>', "Someone's public page and their public lists.", async ({ pos }) => {
-  if (!pos[0]) throw new CliError('Usage: leesplank user <handle>')
+  if (!pos[0]) throw new CliError('Usage: rangeur user <handle>')
   const u = await api('GET', `/api/users/${encodeURIComponent(pos[0].replace(/^@/, ''))}`)
   return out(u, () => [`${u.displayName ?? u.handle}  ${u.url}`, ...u.lists.map(listLine)].join('\n'))
 })
@@ -568,7 +572,7 @@ command(
   'Make a new list, empty or with books.',
   async ({ pos, flags }) => {
     const title = pos.join(' ').trim()
-    if (!title) throw new CliError('Usage: leesplank create <name>')
+    if (!title) throw new CliError('Usage: rangeur create <name>')
     const books = []
     for (const q of list(flags.book).concat(list(flags.isbn))) books.push(toBook(await findBook(q)))
     const r = await api('POST', '/api/lists', {
@@ -597,7 +601,7 @@ command(
     if (flags.private) body.isPublic = false
     if (flags.tips) body.openToAll = true
     if (flags['no-tips']) body.openToAll = false
-    if (!Object.keys(body).length) throw new CliError('Nothing to change. See: leesplank help update')
+    if (!Object.keys(body).length) throw new CliError('Nothing to change. See: rangeur help update')
     await api('PATCH', `/api/lists/${slug}`, { auth: true, body })
     const l = await getList(slug)
     return out(l, (x) => `Saved. ${x.title}: ${x.url}`)
@@ -642,7 +646,7 @@ command(
   async ({ pos, flags }) => {
     const slug = await resolveList(pos[0])
     const queries = pos.slice(1).concat(list(flags.book), list(flags.isbn))
-    if (!queries.length) throw new CliError('Usage: leesplank add <list> "<title>" ["<title by author>" | <isbn>]…')
+    if (!queries.length) throw new CliError('Usage: rangeur add <list> "<title>" ["<title by author>" | <isbn>]…')
     const books = []
     for (const q of queries) books.push(toBook(await findBook(q, { author: queries.length === 1 ? str(flags.author) : undefined })))
     const r = await api('POST', `/api/lists/${slug}/entries`, { auth: true, body: { books } })
@@ -744,7 +748,7 @@ command('invite', 'invite <list> [--new | --off]', 'The invitation link to keep 
 
 command('join', 'join <invitation link or code>', 'Join a list someone invited you to keep together.', async ({ pos }) => {
   const raw = pos[0]
-  if (!raw) throw new CliError('Usage: leesplank join <invitation link>')
+  if (!raw) throw new CliError('Usage: rangeur join <invitation link>')
   const token = raw.includes('/mee/') ? raw.split('/mee/')[1].split(/[?#/]/)[0] : raw
   const { slug } = await api('POST', `/api/mee/${encodeURIComponent(token)}`, { auth: true })
   const l = await getList(slug)
@@ -753,7 +757,7 @@ command('join', 'join <invitation link or code>', 'Join a list someone invited y
 
 command('leave', 'leave <list>', 'Stop keeping a list together. The books you added stay on it.', async ({ pos }) => {
   const slug = await resolveList(pos[0])
-  if ((await getList(slug)).isOwner) throw new CliError('This is your own list, so you cannot leave it (see: leesplank delete)')
+  if ((await getList(slug)).isOwner) throw new CliError('This is your own list, so you cannot leave it (see: rangeur delete)')
   await api('DELETE', `/api/lists/${slug}/members/me`, { auth: true })
   return out({ ok: true, slug }, 'You left the list')
 })
@@ -772,14 +776,14 @@ command('kick', 'kick <list> <name or user id>', 'Owner: someone no longer keeps
 
 command('search', 'search <title or author>', 'Look up books (Open Library, Google Books).', async ({ pos }) => {
   const q = pos.join(' ').trim()
-  if (!q) throw new CliError('Usage: leesplank search <words>')
+  if (!q) throw new CliError('Usage: rangeur search <words>')
   const { works } = await api('GET', '/api/works/search', { query: { q } })
   return out({ works }, () => works.map((w, i) => bookLine(w, i) + (w.workId ? `  ${w.workId}` : '')).join('\n') || 'Nothing found')
 })
 
 command('isbn', 'isbn <isbn>', 'A book by its ISBN.', async ({ pos }) => {
   const digits = (pos[0] ?? '').replace(/[-\s]/g, '')
-  if (!ISBN.test(digits)) throw new CliError('Usage: leesplank isbn <isbn>')
+  if (!ISBN.test(digits)) throw new CliError('Usage: rangeur isbn <isbn>')
   const { isbn, work } = await api('GET', `/api/isbn/${digits}`)
   if (!work) throw new CliError(`No book found for ISBN ${isbn ?? digits}`)
   return out({ ...work, isbn }, (b) => bookLine(b, 0).trimStart())
@@ -798,7 +802,7 @@ command(
   'Find the books in a web page, a text, a Goodreads/StoryGraph export (CSV) or a file with one title per line (--titles), and optionally save them.',
   async ({ pos, flags }) => {
     const arg = pos.join(' ').trim()
-    if (!arg) throw new CliError('Usage: leesplank import <link | file | ->')
+    if (!arg) throw new CliError('Usage: rangeur import <link | file | ->')
     let input = arg
     if (arg === '-') input = readFileSync(0, 'utf8')
     else if (!/^https?:\/\//.test(arg) && existsSync(arg) && statSync(arg).isFile()) input = readFileSync(arg, 'utf8')
@@ -815,7 +819,7 @@ command(
   'scan <photo>… [--to <list> | --new [--name <name>]] [--min-confidence 0.6] [--unmatched]',
   'Read the books in photos of a bookcase or a pile of books (up to 4 photos of 10 MB), and optionally save them.',
   async ({ pos, flags }) => {
-    if (!pos.length) throw new CliError('Usage: leesplank scan <photo>…')
+    if (!pos.length) throw new CliError('Usage: rangeur scan <photo>…')
     const form = new FormData()
     for (const file of pos) {
       if (!existsSync(file)) throw new CliError(`No such file: ${file}`)
@@ -850,13 +854,13 @@ command('status', 'status', 'Whether the site and its book sources work, and whe
 })
 
 command('help', 'help [command]', 'This help.', async ({ pos }) => {
-  if (pos[0] && help[pos[0]]) return out(help[pos[0]], (h) => `leesplank ${h.usage}\n\n${h.description}`)
+  if (pos[0] && help[pos[0]]) return out(help[pos[0]], (h) => `rangeur ${h.usage}\n\n${h.description}`)
   return out({ commands: help }, () => HELP)
 })
 
-const HELP = `Leesplank ${VERSION}: book lists from the command line (${SITE})
+const HELP = `Rangeur ${VERSION}: book lists from the command line (${SITE})
 
-Usage: leesplank <command> [arguments] [--json] [--lang nl|en] [--site <url>]
+Usage: rangeur <command> [arguments] [--json] [--lang nl|en] [--site <url>]
 
 ${Object.entries(help)
   .map(([, h]) => `  ${h.usage}\n      ${h.description}`)
@@ -867,7 +871,7 @@ A <book> on a list is its number (see show), its entry id or a piece of its titl
 
 Output is JSON with --json, or whenever stdout is not a terminal.
 Exit codes: 0 ok, 1 error, 2 not logged in.
-Session: ${SESSION_FILE} (or set LEESPLANK_HOME). API token: LEESPLANK_TOKEN=lp_… (make one on your profile, under "API & CLI"). Other site: LEESPLANK_SITE or --site.`
+Session: ${SESSION_FILE} (or set RANGEUR_HOME). API token: RANGEUR_TOKEN=rg_… (make one on your profile, under "API & CLI"). Other site: RANGEUR_SITE or --site.`
 
 // ---------------------------------------------------------------------------
 
@@ -879,7 +883,7 @@ async function main() {
   if (flags.version) return out({ version: VERSION }, VERSION)
   const name = pos.shift() ?? 'help'
   const fn = commands[name]
-  if (!fn) throw new CliError(`Unknown command "${name}". See: leesplank help`)
+  if (!fn) throw new CliError(`Unknown command "${name}". See: rangeur help`)
   if (flags.help) return commands.help({ pos: [name], flags })
   await fn({ pos, flags })
 }
@@ -887,6 +891,6 @@ async function main() {
 main().catch((e) => {
   const err = e instanceof CliError ? e : new CliError(e?.message ?? String(e))
   if (JSON_OUT) process.stdout.write(JSON.stringify({ error: err.message, ...(err.extra ?? {}) }) + '\n')
-  else process.stderr.write(`leesplank: ${err.message}\n`)
+  else process.stderr.write(`rangeur: ${err.message}\n`)
   process.exit(err.code ?? 1)
 })

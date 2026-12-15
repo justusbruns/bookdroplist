@@ -6,7 +6,7 @@ import { getLocale } from '@/lib/locale'
 
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
-export const alt = 'Boekenlijst op Leesplank'
+export const alt = 'Boekenlijst op Rangeur'
 
 const m = messages(
   { bookList: 'Boekenlijst' },
@@ -26,7 +26,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
       <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', background: '#f8fafc', padding: 64, fontFamily: 'Georgia, serif' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, color: '#155dfb', fontSize: 32, fontWeight: 700, fontFamily: 'sans-serif' }}>
           <div style={{ width: 40, height: 40, borderRadius: 10, background: '#155dfb' }} />
-          Leesplank
+          Rangeur
         </div>
         <div style={{ display: 'flex', marginTop: 28, fontSize: 64, fontWeight: 700, color: '#111827', lineHeight: 1.1, maxWidth: 1050 }}>
           {list?.title ?? t.bookList}

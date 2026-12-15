@@ -8,8 +8,8 @@ import Logo from './Logo'
 const m = messages(
   {
     tagline: 'Maak een foto van je boekenkast en deel je boeken: als lijst, op je eigen pagina of met wie in de buurt woont.',
-    motto: 'Aap, noot, mies, en daarna de rest van je boekenkast.',
-    product: 'Leesplank',
+    motto: 'Van het Franse ranger: opruimen. Zet je boekenkast op een rij.',
+    product: 'Rangeur',
     add: 'Boeken toevoegen',
     discover: 'Ontdekken',
     login: 'Inloggen',
@@ -25,8 +25,8 @@ const m = messages(
   },
   {
     tagline: 'Take a photo of your bookcase and share your books: as a list, on your own page or with people nearby.',
-    motto: 'Named after the Dutch reading board that taught generations to read. Aap, noot, mies, then the rest of your shelves.',
-    product: 'Leesplank',
+    motto: 'From the French ranger, to tidy up. Put your bookcase in order.',
+    product: 'Rangeur',
     add: 'Add books',
     discover: 'Discover',
     login: 'Log in',
@@ -75,7 +75,7 @@ export default async function AppFooter({ signedIn }: { signedIn: boolean }) {
               className="inline-flex items-center gap-2 rounded-md text-xl font-bold tracking-tight text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Logo size={30} className="h-7 w-auto" />
-              Leesplank
+              Rangeur
             </Link>
             <p className="mt-3 text-sm text-muted-foreground">{t.tagline}</p>
             <p className="mt-2 font-serif text-sm italic text-muted-foreground">{t.motto}</p>
@@ -112,7 +112,7 @@ export default async function AppFooter({ signedIn }: { signedIn: boolean }) {
 
         <div className="mt-4 flex flex-col-reverse items-center gap-3 sm:flex-row sm:justify-between">
           <p className="text-xs text-muted-foreground">
-            © {new Date().getFullYear()} Leesplank · {t.brand}
+            © {new Date().getFullYear()} Rangeur · {t.brand}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-1" role="group" aria-label={t.settings}>
             <LanguageSelect />

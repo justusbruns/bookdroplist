@@ -12,8 +12,8 @@ const m = messages(
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const locale = await getLocale()
   return {
-    name: 'Leesplank',
-    short_name: 'Leesplank',
+    name: 'Rangeur',
+    short_name: 'Rangeur',
     description: m[locale].description,
     start_url: '/',
     display: 'standalone',

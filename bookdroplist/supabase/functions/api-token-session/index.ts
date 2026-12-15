@@ -1,10 +1,10 @@
-// Signs in as the user of a personal API token ("lp_…") and keeps that
+// Signs in as the user of a personal API token ("rg_…", or "lp_…" from before the rename) and keeps that
 // session's refresh token with the token. The app calls this the first time a
 // token is used (or when its session has ended); after that it refreshes the
 // token's own session. The service-role key stays here, inside Supabase.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
-const API_TOKEN = /^lp_[0-9a-f]{48}$/
+const API_TOKEN = /^(rg|lp)_[0-9a-f]{48}$/
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })

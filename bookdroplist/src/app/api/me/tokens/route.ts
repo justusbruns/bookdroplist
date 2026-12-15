@@ -27,7 +27,7 @@ export const GET = handle(async () => {
 // A new token, returned in full this once
 export const POST = handle(async (request: Request) => {
   // A token cannot make more tokens: only you, logged in, can
-  if (/^Bearer\s+lp_/.test((await headers()).get('authorization') ?? '')) {
+  if (/^Bearer\s+(rg|lp)_/.test((await headers()).get('authorization') ?? '')) {
     throw new HttpError(403, { nl: 'Maak tokens op je profiel op de site', en: 'Make tokens on your profile on the site' })
   }
   const { client } = await authed()

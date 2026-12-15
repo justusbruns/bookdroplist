@@ -4,7 +4,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Leesplank design system: the single source of truth for styling, in the
+ * Rangeur design system: the single source of truth for styling, in the
  * style of Chef Amai with the blue of the logo as accent.
  * - Colors are HSL tokens below, exposed to Tailwind in @theme (bg-primary,
  *   text-muted-foreground, ...). Prefer these over raw palette

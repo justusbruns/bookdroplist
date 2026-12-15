@@ -1,4 +1,4 @@
-# leesplank: de Leesplank-app vanaf de command line
+# rangeur: de Rangeur-app vanaf de command line
 
 Alles wat je op https://bookdroplist.vercel.app doet, kan ook vanaf de terminal: lijsten maken en bijhouden, boeken toevoegen, foto's van je boekenkast inlezen, lijsten samen bijhouden, en anderen hun lijsten bekijken. De CLI is gemaakt om een agent ermee te laten werken. Uitvoer is JSON, foutcodes zijn vast, en er is geen interactieve vraag.
 
@@ -11,20 +11,20 @@ Op je profiel, onder **API & CLI**, maak je een token en kopieer je kant-en-klar
 ## Installeren
 
 ```sh
-curl -fsSL https://bookdroplist.vercel.app/leesplank.mjs -o ~/.local/bin/leesplank
-chmod +x ~/.local/bin/leesplank
-leesplank status
+curl -fsSL https://bookdroplist.vercel.app/rangeur.mjs -o ~/.local/bin/rangeur
+chmod +x ~/.local/bin/rangeur
+rangeur status
 ```
 
-Of zonder installeren: `node leesplank.mjs <command>`. Vanuit deze repo: `node cli/leesplank.mjs <command>`.
+Of zonder installeren: `node rangeur.mjs <command>`. Vanuit deze repo: `node cli/rangeur.mjs <command>`.
 
 ## Inloggen
 
 **Met een API-token (het makkelijkst, ook voor agents).** Maak er een op je profiel, onder **API & CLI** (https://bookdroplist.vercel.app/profiel#api). Je ziet het token maar één keer. Daar zie je ook wanneer elk token voor het laatst is gebruikt, en je kunt het daar intrekken.
 
 ```sh
-export LEESPLANK_TOKEN=lp_…          # per sessie, of in de omgeving van je agent
-leesplank login --token -            # of eenmalig opslaan: plak het token op stdin
+export RANGEUR_TOKEN=rg_…          # per sessie, of in de omgeving van je agent
+rangeur login --token -            # of eenmalig opslaan: plak het token op stdin
 ```
 
 Een token kan geen nieuwe tokens maken. Is het ingetrokken, dan stopt het meteen met werken (exitcode 2).
@@ -32,16 +32,16 @@ Een token kan geen nieuwe tokens maken. Is het ingetrokken, dan stopt het meteen
 **Met een magic link**, net als op de site:
 
 ```sh
-leesplank login jij@voorbeeld.nl        # stuurt de mail en wacht (max. 15 min) tot de link is geopend
+rangeur login jij@voorbeeld.nl        # stuurt de mail en wacht (max. 15 min) tot de link is geopend
 ```
 
-Open de link uit de mail op welk apparaat dan ook. Voor een agent kan het in twee stappen: eerst `login … --no-wait`, en nadat de link geopend is `login --wait`. Logt de link toch de browser in? Gebruik dan `leesplank login --link "<link>"`.
+Open de link uit de mail op welk apparaat dan ook. Voor een agent kan het in twee stappen: eerst `login … --no-wait`, en nadat de link geopend is `login --wait`. Logt de link toch de browser in? Gebruik dan `rangeur login --link "<link>"`.
 
-De sessie staat in `~/.config/leesplank/session.json` (rechten 0600). Een andere plek kies je met `LEESPLANK_HOME=/pad`. `leesplank logout` logt uit.
+De sessie staat in `~/.config/rangeur/session.json` (rechten 0600). Een andere plek kies je met `RANGEUR_HOME=/pad`. `rangeur logout` logt uit.
 
 ## Commando's
 
-`leesplank help` toont alles, en `leesplank help <command>` toont één commando.
+`rangeur help` toont alles, en `rangeur help <command>` toont één commando.
 
 | Wat | Commando |
 | --- | --- |
@@ -93,9 +93,9 @@ Scan neemt tot 4 foto's van elk maximaal 10 MB.
 | --- | --- |
 | 0 | gelukt |
 | 1 | fout (zie `error`) |
-| 2 | niet (meer) ingelogd: laat de mens `leesplank login` doen |
+| 2 | niet (meer) ingelogd: laat de mens `rangeur login` doen |
 
-Foutmeldingen van de site volgen de taal: `--lang en` of `LEESPLANK_LANG=en`. Standaard is Nederlands.
+Foutmeldingen van de site volgen de taal: `--lang en` of `RANGEUR_LANG=en`. Standaard is Nederlands.
 
 `show <lijst> --json` geeft:
 - `slug`, `title`, `description` en `url`;
@@ -108,20 +108,20 @@ Foutmeldingen van de site volgen de taal: `--lang en` of `LEESPLANK_LANG=en`. St
 Voorbeelden:
 
 ```sh
-leesplank create "Te lezen" --book "Tirza by Arnon Grunberg" --book 9780141036144
-leesplank add "Te lezen" "De avonden door Gerard Reve"
-leesplank show "Te lezen" --json | jq '.books[] | .title'
-leesplank copy https://bookdroplist.vercel.app/l/xje8w98wn2 all --new --name "Tips van Justus"
-leesplank scan kast1.jpg kast2.jpg --new --name "Mijn boekenkast"
-leesplank import goodreads_library_export.csv --to "Gelezen"
-leesplank order "Te lezen" --by author
-leesplank delete "Te lezen" --yes
+rangeur create "Te lezen" --book "Tirza by Arnon Grunberg" --book 9780141036144
+rangeur add "Te lezen" "De avonden door Gerard Reve"
+rangeur show "Te lezen" --json | jq '.books[] | .title'
+rangeur copy https://bookdroplist.vercel.app/l/xje8w98wn2 all --new --name "Tips van Justus"
+rangeur scan kast1.jpg kast2.jpg --new --name "Mijn boekenkast"
+rangeur import goodreads_library_export.csv --to "Gelezen"
+rangeur order "Te lezen" --by author
+rangeur delete "Te lezen" --yes
 ```
 
 ## Tips voor agents
 
-- Doe `leesplank lists --json` eerst. Gebruik daarna de `slug` van een lijst in plaats van de naam: dat is eenduidig.
+- Doe `rangeur lists --json` eerst. Gebruik daarna de `slug` van een lijst in plaats van de naam: dat is eenduidig.
 - Gebruik bij `remove`, `note`, `copy` en `move` het nummer of de `entryId` uit `show`. Een stuk van de titel kan op meer boeken passen.
 - `delete` doet niets zonder `--yes`. Vraag de mens eerst of het echt weg mag: een weggegooide lijst komt niet terug.
 - Bij exitcode 2 helpt opnieuw proberen niet. Vraag de mens om in te loggen.
-- `--site http://localhost:3000` (of `LEESPLANK_SITE`) werkt tegen een lokale ontwikkelserver.
+- `--site http://localhost:3000` (of `RANGEUR_SITE`) werkt tegen een lokale ontwikkelserver.

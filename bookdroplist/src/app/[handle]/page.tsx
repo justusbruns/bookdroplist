@@ -14,14 +14,14 @@ import { getT } from '@/lib/locale'
 const m = messages(
   {
     notFound: 'Niet gevonden',
-    description: (name: string) => `De boekenlijsten van ${name} op Leesplank`,
+    description: (name: string) => `De boekenlijsten van ${name} op Rangeur`,
     edit: 'Aanpassen',
     emptyOwn: 'Nog geen openbare lijsten. Zet een lijst op je profielpagina via Profiel.',
     empty: (name: string) => `${name} heeft nog geen openbare lijsten.`,
   },
   {
     notFound: 'Not found',
-    description: (name: string) => `${name}’s book lists on Leesplank`,
+    description: (name: string) => `${name}’s book lists on Rangeur`,
     edit: 'Edit',
     emptyOwn: 'No public lists yet. Put a list on your profile page via Profile.',
     empty: (name: string) => `${name} has no public lists yet.`,
@@ -52,7 +52,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${name}`, description: t.description(name) }
 }
 
-/** leesplank/<handle>: the lists someone made public */
+/** rangeur/<handle>: the lists someone made public */
 export default async function PublicProfilePage({ params }: Props) {
   const profile = await getProfile((await params).handle)
   if (!profile) notFound()
