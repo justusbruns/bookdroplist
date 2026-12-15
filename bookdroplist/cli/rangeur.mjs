@@ -114,6 +114,10 @@ async function siteConfig() {
     throw new CliError(`Cannot reach ${SITE}: ${e.message}`)
   })
   if (!r.ok) throw new CliError(`${SITE} has no command line support (HTTP ${r.status})`)
+  // Follow the site to its main address (rangeur.com → www.rangeur.com), so
+  // later requests need no redirect: fetch drops the Authorization header on one
+  const served = new URL(r.url).origin
+  if (served !== new URL(SITE).origin) SITE = served
   const c = await r.json()
   configCache = { ...c, supabaseUrl: String(c.supabaseUrl ?? '').trim().replace(/\/+$/, ''), anonKey: String(c.anonKey ?? '').trim() }
   return configCache
@@ -187,6 +191,7 @@ async function accessToken() {
 // ---------------------------------------------------------------------------
 
 async function api(method, path, { body, form, auth: needAuth = false, stream = false, query } = {}) {
+  await siteConfig()
   const token = await accessToken()
   if (needAuth && !token) throw new CliError('Not logged in. Run: rangeur login <email>', 2)
   const url = new URL(path, SITE)
