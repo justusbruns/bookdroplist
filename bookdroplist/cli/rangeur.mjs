@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, statSync } 
 import { homedir } from 'node:os'
 import { basename, extname, join } from 'node:path'
 
-const VERSION = '1.2.0'
+const VERSION = '1.2.1'
 // The site this copy was downloaded from: filled in when /rangeur.mjs is served
 const SERVED_FROM = '__RANGEUR_SITE__'
 const DEFAULT_SITE = SERVED_FROM.startsWith('http') ? SERVED_FROM : 'http://localhost:3000'
@@ -104,7 +104,12 @@ function writeJson(file, data) {
   writeFileSync(file, JSON.stringify(data, null, 2), { mode: 0o600 })
 }
 
-let SITE = (env('SITE') || DEFAULT_SITE).replace(/\/+$/, '')
+/** Rangeur's own address for any of its names: www and the old address are rangeur.com */
+function sameSite(url) {
+  const u = String(url ?? '').replace(/\/+$/, '')
+  return /^https:\/\/(www\.rangeur\.com|bookdroplist\.vercel\.app)$/.test(u) ? 'https://rangeur.com' : u
+}
+let SITE = sameSite(env('SITE') || DEFAULT_SITE)
 // Where requests go: the site's main address, once siteConfig() has followed
 // its redirect. SITE stays as given, to know which site a saved login is for
 let BASE = null
@@ -169,7 +174,7 @@ function apiToken() {
   const fromEnv = env('TOKEN')?.trim()
   if (fromEnv) return fromEnv
   const s = readJson(SESSION_FILE)
-  return s?.api_token && (!s.site || s.site === SITE) ? s.api_token : null
+  return s?.api_token && (!s.site || sameSite(s.site) === SITE) ? s.api_token : null
 }
 
 async function accessToken() {
@@ -178,7 +183,7 @@ async function accessToken() {
   if (env('ACCESS_TOKEN')) return env('ACCESS_TOKEN')
   const s = readJson(SESSION_FILE)
   if (!s?.refresh_token) return null
-  if (s.site && s.site !== SITE) return null
+  if (s.site && sameSite(s.site) !== SITE) return null
   if (s.expires_at && s.expires_at - 60 > Date.now() / 1000) return s.access_token
   try {
     const fresh = await auth('/token?grant_type=refresh_token', { refresh_token: s.refresh_token })
@@ -461,7 +466,7 @@ async function loginWithToken(raw) {
 
 async function waitForLogin() {
   const p = readJson(PENDING_FILE)
-  if (!p || p.site !== SITE) throw new CliError('No login waiting. Start one: rangeur login <email>')
+  if (!p || sameSite(p.site) !== SITE) throw new CliError('No login waiting. Start one: rangeur login <email>')
   note('Waiting for you to open the link…')
   const until = p.started + 15 * 60 * 1000
   while (Date.now() < until) {
@@ -880,7 +885,7 @@ Session: ${SESSION_FILE} (or set RANGEUR_HOME). API token: RANGEUR_TOKEN=rg_… 
 async function main() {
   const { pos, flags } = parseArgs(process.argv.slice(2))
   JSON_OUT = flags.json === true || (!process.stdout.isTTY && flags.pretty !== true)
-  if (flags.site) SITE = String(str(flags.site)).replace(/\/+$/, '')
+  if (flags.site) SITE = sameSite(str(flags.site))
   if (flags.lang) LANG = str(flags.lang) === 'en' ? 'en' : 'nl'
   if (flags.version) return out({ version: VERSION }, VERSION)
   const name = pos.shift() ?? 'help'
