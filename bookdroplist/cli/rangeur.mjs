@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, statSync } 
 import { homedir } from 'node:os'
 import { basename, extname, join } from 'node:path'
 
-const VERSION = '1.1.0'
+const VERSION = '1.2.0'
 // The site this copy was downloaded from: filled in when /rangeur.mjs is served
 const SERVED_FROM = '__RANGEUR_SITE__'
 const DEFAULT_SITE = SERVED_FROM.startsWith('http') ? SERVED_FROM : 'http://localhost:3000'
@@ -436,18 +436,21 @@ command('login', 'login --token <rg_…|-> | login <email> [--no-wait] | login -
   const code = randomBytes(16).toString('hex')
   const secret = randomBytes(32).toString('hex')
   const verifier = randomBytes(32).toString('base64url')
-  const challenge = createHash('sha256').update(verifier).digest('base64url')
   await rpc('start_cli_login', { p_code: code, p_secret_hash: createHash('sha256').update(secret).digest('hex') })
   writeJson(PENDING_FILE, { site: SITE, code, secret, verifier, email, started: Date.now() })
-  // The site's own address: the one its sign-in settings allow
-  const back = new URL('/api/auth/verify', (await siteConfig()).site || SITE)
-  back.searchParams.set('next', `/cli/${code}`)
-  await auth(`/otp?redirect_to=${encodeURIComponent(back.toString())}`, {
-    email: email.trim().toLowerCase(),
-    create_user: true,
-    code_challenge: challenge,
-    code_challenge_method: 's256',
-  })
+  // Rangeur sends the link (an address without an account gets one); it comes
+  // back to the site, which hands it to this waiting command
+  const address = email.trim().toLowerCase()
+  try {
+    await api('POST', '/api/auth/request', { body: { email: address, redirect: `/cli/${code}`, lang: LANG } })
+  } catch (e) {
+    if (e?.extra?.status !== 409) throw e
+    // A site that does not send its own links yet: Supabase sends it
+    const back = new URL('/api/auth/verify', (await siteConfig()).site || SITE)
+    back.searchParams.set('next', `/cli/${code}`)
+    const challenge = createHash('sha256').update(verifier).digest('base64url')
+    await auth(`/otp?redirect_to=${encodeURIComponent(back.toString())}`, { email: address, create_user: true, code_challenge: challenge, code_challenge_method: 's256' })
+  }
   note(`A login link was sent to ${email}. Open it (on any device) to log in here.`)
   note('If opening it logs in your browser instead, copy the link from the email and run: rangeur login --link "<link>"')
   if (flags['no-wait']) return out({ ok: true, waiting: true, email, next: 'rangeur login --wait' }, 'Run `rangeur login --wait` after opening the link.')
