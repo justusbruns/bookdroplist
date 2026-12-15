@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { authed, body, handle, HttpError } from '@/lib/api'
 import { checkHandle } from '@/lib/handle'
 
-// Change my display name and/or the handle of my public page (leesplank/<handle>);
+// Change my display name and/or the handle of my public page (rangeur/<handle>);
 // empty clears either. RLS and column grants allow nothing else on my users row.
 export const PATCH = handle(async (request: NextRequest) => {
   const { client, session } = await authed()

@@ -43,7 +43,7 @@ interface ListToggle {
 }
 
 /**
- * Your public page, leesplank/<handle>: pick the address, then tick which
+ * Your public page, rangeur/<handle>: pick the address, then tick which
  * lists show on it. Each tick saves at once.
  */
 export default function PublicPage({

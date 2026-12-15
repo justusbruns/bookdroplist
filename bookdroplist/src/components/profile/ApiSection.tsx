@@ -19,7 +19,7 @@ export interface ApiToken {
 const m = messages(
   {
     title: 'API & CLI',
-    intro: 'Laat je eigen AI-agent of een script je lijsten bijhouden met de Leesplank-CLI. Alles wat je op de site kunt, werkt daar ook.',
+    intro: 'Laat je eigen AI-agent of een script je lijsten bijhouden met de Rangeur-CLI. Alles wat je op de site kunt, werkt daar ook.',
     namePlaceholder: 'Naam, bijv. "Mijn agent"',
     name: 'Naam van het token',
     defaultName: 'Mijn agent',
@@ -36,7 +36,7 @@ const m = messages(
     cancel: 'Annuleer',
     revokeFailed: 'Intrekken lukte niet',
     agentTitle: 'Instructies voor je agent',
-    agentHint: 'Plak dit in je agent of script en geef hem je token op een veilige manier, bijvoorbeeld als de omgevingsvariabele LEESPLANK_TOKEN.',
+    agentHint: 'Plak dit in je agent of script en geef hem je token op een veilige manier, bijvoorbeeld als de omgevingsvariabele RANGEUR_TOKEN.',
     copyInstructions: 'Kopieer instructies',
     copied: 'Gekopieerd',
     guide: 'Volledige handleiding',
@@ -44,7 +44,7 @@ const m = messages(
   },
   {
     title: 'API & CLI',
-    intro: 'Let your own AI agent or a script keep your lists with the Leesplank command-line tool. Everything you can do on the site works there too.',
+    intro: 'Let your own AI agent or a script keep your lists with the Rangeur command-line tool. Everything you can do on the site works there too.',
     namePlaceholder: 'Name, e.g. "My agent"',
     name: 'Token name',
     defaultName: 'My agent',
@@ -61,7 +61,7 @@ const m = messages(
     cancel: 'Cancel',
     revokeFailed: "Couldn't revoke the token",
     agentTitle: 'Instructions for your agent',
-    agentHint: 'Paste this into your agent or script and give it your token in a safe way, for example as the LEESPLANK_TOKEN environment variable.',
+    agentHint: 'Paste this into your agent or script and give it your token in a safe way, for example as the RANGEUR_TOKEN environment variable.',
     copyInstructions: 'Copy instructions',
     copied: 'Copied',
     guide: 'Full guide',
@@ -199,7 +199,7 @@ export default function ApiSection({ initialTokens, instructions }: { initialTok
           <a href={`/agent.md?lang=${locale}`} target="_blank" rel="noreferrer" className={link}>
             {t.guide}
           </a>
-          <a href="/leesplank.mjs" download className={link}>
+          <a href="/rangeur.mjs" download className={link}>
             {t.downloadCli}
           </a>
         </div>

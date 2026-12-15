@@ -10,7 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "copy-cli": "node -e \"require('fs').copyFileSync('cli/leesplank.mjs','public/leesplank.mjs')\""
+    "copy-cli": "node -e \"require('fs').copyFileSync('cli/rangeur.mjs','public/rangeur.mjs')\""
   },
   "dependencies": {
     "@google/genai": "^3.9.0",

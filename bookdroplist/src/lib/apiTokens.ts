@@ -4,7 +4,7 @@ import { supabaseEnv } from './env'
 import { HttpError } from './errors'
 
 /**
- * Personal API tokens ("lp_…", made on the profile page) for the command line
+ * Personal API tokens ("rg_…", made on the profile page; "lp_…" from before the rename) for the command line
  * and agents. The database knows whose a token is; the server then works with
  * a Supabase session of that user, kept per token, so Row Level Security sees
  * the user exactly as with a cookie. Signing in the first time is done by the
@@ -12,7 +12,7 @@ import { HttpError } from './errors'
  * after that the token's own session is refreshed.
  */
 
-export const API_TOKEN = /^lp_[0-9a-f]{48}$/
+export const API_TOKEN = /^(rg|lp)_[0-9a-f]{48}$/
 
 interface TokenRow {
   token_id: string

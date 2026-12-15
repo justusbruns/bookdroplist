@@ -11,7 +11,7 @@ import { getT } from '@/lib/locale'
 const m = messages(
   {
     metaTitle: 'Ontdekken',
-    metaDescription: 'Boekenlijsten van anderen: boekenkasten, leeslijsten en tips op Leesplank',
+    metaDescription: 'Boekenlijsten van anderen: boekenkasten, leeslijsten en tips op Rangeur',
     title: 'Bibliotheek',
     empty: 'Nog geen openbare lijsten. Zet een van je lijsten op je profielpagina en hij verschijnt hier.',
     tips: 'Tips gevraagd',
@@ -20,7 +20,7 @@ const m = messages(
   },
   {
     metaTitle: 'Discover',
-    metaDescription: 'Other people’s book lists: bookcases, reading lists and tips on Leesplank',
+    metaDescription: 'Other people’s book lists: bookcases, reading lists and tips on Rangeur',
     title: 'Library',
     empty: 'No public lists yet. Put one of your lists on your profile page and it shows up here.',
     tips: 'Tips wanted',

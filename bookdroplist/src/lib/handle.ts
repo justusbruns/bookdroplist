@@ -1,11 +1,11 @@
 import type { Both } from './i18n'
 
-// The handle of a public page, leesplank/<handle>. Kept in step with the
+// The handle of a public page, rangeur/<handle>. Kept in step with the
 // users_handle_format check in the database.
 
 const RESERVED = new Set([
   'api', 'l', 'u', 'mee', 'ontdek', 'zoek', 'nieuw', 'mijn', 'profiel', 'inloggen', 'dashboard',
-  'admin', 'leesplank', 'over', 'help', 'privacy', 'voorwaarden', 'instellingen',
+  'admin', 'rangeur', 'leesplank', 'over', 'help', 'privacy', 'voorwaarden', 'instellingen',
 ])
 
 /** Why a handle can't be used, or null when it can */

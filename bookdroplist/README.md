@@ -1,4 +1,4 @@
-# Leesplank
+# Rangeur
 
 Fotografeer je boekenplank, vink aan wat klopt, deel één link. Buren zien wat ze bij jou kunnen lenen, kopen of meenemen, met de fietstijd erbij.
 

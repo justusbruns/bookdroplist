@@ -8,7 +8,7 @@ import { getT } from '@/lib/locale'
 
 const m = messages(
   {
-    home: 'Leesplank, naar de start',
+    home: 'Rangeur, naar de start',
     menu: 'Menu',
     library: 'Bibliotheek',
     add: 'Boeken toevoegen',
@@ -16,7 +16,7 @@ const m = messages(
     login: 'Inloggen',
   },
   {
-    home: 'Leesplank, home',
+    home: 'Rangeur, home',
     menu: 'Menu',
     library: 'Library',
     add: 'Add books',
@@ -39,7 +39,7 @@ export default async function AppHeader({ email }: { email: string | null }) {
             aria-label={t.home}
           >
             <Logo size={34} priority className="h-7 w-auto md:h-8" />
-            Leesplank
+            Rangeur
           </Link>
 
           {/* Desktop, right to left: add books, profile, library */}

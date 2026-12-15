@@ -42,13 +42,13 @@ export const createSupabaseServerClient = cache(async function createSupabaseSer
 
 /**
  * The Supabase access token of a request with "Authorization: Bearer …", or null.
- * The bearer is either a Supabase access token itself (after `leesplank login`)
- * or a personal API token ("lp_…"), which stands for a session of its user.
+ * The bearer is either a Supabase access token itself (after `rangeur login`)
+ * or a personal API token ("rg_…"), which stands for a session of its user.
  */
 export const bearerToken = cache(async function bearerToken(): Promise<string | null> {
   const value = (await headers()).get('authorization') ?? ''
   const match = /^Bearer\s+([A-Za-z0-9._-]+)$/.exec(value)
   if (!match) return null
-  if (match[1].startsWith('lp_')) return accessTokenFor(match[1])
+  if (/^(rg|lp)_/.test(match[1])) return accessTokenFor(match[1])
   return match[1]
 })

@@ -27,7 +27,7 @@ export default async function PrintList({ title, description, books, url, qrSvg 
         </div>
         <div className="flex shrink-0 items-center gap-1.5 text-sm font-bold text-[#155dfb]">
           <Logo size={22} className="h-5 w-auto" />
-          Leesplank
+          Rangeur
         </div>
       </div>
       <ol className="mt-4 columns-2 gap-8 text-sm">

@@ -11,7 +11,7 @@ const nl: { title: string; updated: string; sections: LegalSection[] } = {
     {
       h: 'Wie we zijn',
       body: [
-        `Leesplank wordt beheerd door Convince BV, Krugerplein 4-1, 1091 KX Amsterdam, Nederland. Convince BV is de verwerkingsverantwoordelijke voor de persoonsgegevens in dit beleid. Vragen of verzoeken: ${EMAIL}.`,
+        `Rangeur wordt beheerd door Convince BV, Krugerplein 4-1, 1091 KX Amsterdam, Nederland. Convince BV is de verwerkingsverantwoordelijke voor de persoonsgegevens in dit beleid. Vragen of verzoeken: ${EMAIL}.`,
       ],
     },
     {
@@ -29,7 +29,7 @@ const nl: { title: string; updated: string; sections: LegalSection[] } = {
     {
       h: 'Dienstverleners die we gebruiken',
       body: [
-        'We delen gegevens alleen met de verwerkers die nodig zijn om Leesplank te laten werken:',
+        'We delen gegevens alleen met de verwerkers die nodig zijn om Rangeur te laten werken:',
         [
           'Supabase: database, inloggen en het versturen van de inloglink.',
           'Vercel: hosting van de website.',
@@ -79,7 +79,7 @@ const en: typeof nl = {
     {
       h: 'Who we are',
       body: [
-        `Leesplank is operated by Convince BV, Krugerplein 4-1, 1091 KX Amsterdam, the Netherlands. Convince BV is the controller of the personal data in this policy. Questions or requests: ${EMAIL}.`,
+        `Rangeur is operated by Convince BV, Krugerplein 4-1, 1091 KX Amsterdam, the Netherlands. Convince BV is the controller of the personal data in this policy. Questions or requests: ${EMAIL}.`,
       ],
     },
     {
@@ -97,7 +97,7 @@ const en: typeof nl = {
     {
       h: 'Service providers we use',
       body: [
-        'We share data only with the processors needed to run Leesplank:',
+        'We share data only with the processors needed to run Rangeur:',
         [
           'Supabase: database, login and sending the login link.',
           'Vercel: website hosting.',
