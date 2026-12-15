@@ -11,7 +11,6 @@ import PublicPage from '@/components/profile/PublicPage'
 import { suggestHandle } from '@/lib/handle'
 import ThemeToggle from '@/components/ThemeToggle'
 import ApiSection, { type ApiToken } from '@/components/profile/ApiSection'
-import { apiTokensReady } from '@/lib/apiTokens'
 import { agentPrompt } from '@/lib/agent'
 import { siteOrigin } from '@/lib/site'
 import LanguageSelect from '@/components/i18n/LanguageSelect'
@@ -116,7 +115,7 @@ export default async function ProfilePage() {
       </section>
 
       <section className="card mt-4 p-5">
-        <ApiSection initialTokens={tokens} ready={apiTokensReady()} instructions={agentPrompt(locale, site)} />
+        <ApiSection initialTokens={tokens} instructions={agentPrompt(locale, site)} />
       </section>
 
       <form action="/api/auth/logout" method="post" className="mt-8">
