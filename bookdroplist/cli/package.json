@@ -1,6 +1,6 @@
 {
   "name": "rangeur-cli",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Rangeur book lists from the command line, for people and AI agents",
   "type": "module",
   "bin": { "rangeur": "rangeur.mjs" },
