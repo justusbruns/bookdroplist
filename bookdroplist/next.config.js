@@ -15,7 +15,7 @@ const nextConfig = {
       {
         source: '/:path((?!api/).*)',
         has: [{ type: 'host', value: 'bookdroplist.vercel.app' }],
-        destination: 'https://www.rangeur.com/:path',
+        destination: 'https://rangeur.com/:path',
         permanent: false,
       },
     ]
