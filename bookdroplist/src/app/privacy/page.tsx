@@ -31,7 +31,8 @@ const nl: { title: string; updated: string; sections: LegalSection[] } = {
       body: [
         'We delen gegevens alleen met de verwerkers die nodig zijn om Rangeur te laten werken:',
         [
-          'Supabase: database, inloggen en het versturen van de inloglink.',
+          'Supabase: database en inloggen.',
+          'Resend: verstuurt de inloglink naar je e-mailadres.',
           'Vercel: hosting van de website.',
           'Google (Gemini): leest de foto’s en teksten die je aanlevert, alleen om er boeken in te herkennen.',
           'OpenStreetMap (Nominatim): zet een plek die je kiest om in een buurt- of adresnaam; daarvoor gaan alleen de coördinaten mee.',
@@ -99,7 +100,8 @@ const en: typeof nl = {
       body: [
         'We share data only with the processors needed to run Rangeur:',
         [
-          'Supabase: database, login and sending the login link.',
+          'Supabase: database and login.',
+          'Resend: sends the login link to your email address.',
           'Vercel: website hosting.',
           'Google (Gemini): reads the photos and texts you provide, only to recognise books in them.',
           'OpenStreetMap (Nominatim): turns a place you choose into a neighbourhood or address name; only the coordinates are sent.',
