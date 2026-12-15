@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { isCoverHost } from '@/lib/cover'
+import { USER_AGENT } from '@/lib/brand'
 import { messages } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
 
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
     for (let hop = 0; hop < 5; hop++) {
       res = await fetch(url, {
         redirect: 'manual',
-        headers: { 'User-Agent': 'Rangeur/1.0 (https://bookdroplist.vercel.app)', Accept: 'image/*' },
+        headers: { 'User-Agent': USER_AGENT, Accept: 'image/*' },
         signal: AbortSignal.timeout(10_000),
       })
       const location = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null

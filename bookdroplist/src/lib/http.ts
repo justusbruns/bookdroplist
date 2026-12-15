@@ -1,6 +1,6 @@
 import 'server-only'
 
-const USER_AGENT = 'Rangeur/1.0 (https://bookdroplist.vercel.app)'
+import { USER_AGENT } from './brand'
 
 export const DAY = 86400
 const WEEK = 7 * DAY

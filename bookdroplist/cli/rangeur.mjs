@@ -14,7 +14,9 @@ import { homedir } from 'node:os'
 import { basename, extname, join } from 'node:path'
 
 const VERSION = '1.1.0'
-const DEFAULT_SITE = 'https://bookdroplist.vercel.app'
+// The site this copy was downloaded from: filled in when /rangeur.mjs is served
+const SERVED_FROM = '__RANGEUR_SITE__'
+const DEFAULT_SITE = SERVED_FROM.startsWith('http') ? SERVED_FROM : 'http://localhost:3000'
 const UA = `rangeur-cli/${VERSION} (+${DEFAULT_SITE})`
 
 // ---------------------------------------------------------------------------
