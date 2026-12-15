@@ -1,4 +1,4 @@
--- Public profile pages: leesplank/<handle> shows the lists you made public.
+-- Public profile pages: /<handle> shows the lists you made public.
 -- A handle is chosen by the user; lists are private to their link until
 -- marked public.
 
@@ -8,7 +8,7 @@ ALTER TABLE public.users ADD CONSTRAINT users_handle_format CHECK (
   handle IS NULL OR (
     handle ~ '^[a-z0-9][a-z0-9_-]{1,29}$'
     AND handle NOT IN ('api', 'l', 'u', 'zoek', 'nieuw', 'mijn', 'profiel', 'inloggen', 'dashboard',
-                       'admin', 'leesplank', 'over', 'help', 'privacy', 'voorwaarden', 'instellingen')
+                       'admin', 'rangeur', 'over', 'help', 'privacy', 'voorwaarden', 'instellingen')
   )
 );
 CREATE UNIQUE INDEX IF NOT EXISTS users_handle_key ON public.users (handle);

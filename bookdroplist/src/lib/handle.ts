@@ -4,8 +4,8 @@ import type { Both } from './i18n'
 // users_handle_format check in the database.
 
 const RESERVED = new Set([
-  'api', 'l', 'u', 'mee', 'ontdek', 'zoek', 'nieuw', 'mijn', 'profiel', 'inloggen', 'dashboard',
-  'admin', 'rangeur', 'leesplank', 'over', 'help', 'privacy', 'voorwaarden', 'instellingen',
+  'api', 'l', 'u', 'cli', 'mee', 'ontdek', 'zoek', 'nieuw', 'mijn', 'profiel', 'inloggen', 'dashboard',
+  'admin', 'rangeur', 'over', 'help', 'privacy', 'voorwaarden', 'instellingen',
 ])
 
 /** Why a handle can't be used, or null when it can */

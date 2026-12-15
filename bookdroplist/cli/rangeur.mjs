@@ -83,11 +83,10 @@ const note = (msg) => process.stderr.write(msg + '\n')
 // Config and session
 // ---------------------------------------------------------------------------
 
-/** RANGEUR_<name>, or the name this tool had before (LEESPLANK_<name>) */
-const env = (name) => process.env[`RANGEUR_${name}`] ?? process.env[`LEESPLANK_${name}`]
+/** A setting from the environment: RANGEUR_<name> */
+const env = (name) => process.env[`RANGEUR_${name}`]
 const CONFIG = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
-// A session saved before the rename (~/.config/leesplank) keeps working
-const HOME = env('HOME') || (existsSync(join(CONFIG, 'rangeur')) || !existsSync(join(CONFIG, 'leesplank')) ? join(CONFIG, 'rangeur') : join(CONFIG, 'leesplank'))
+const HOME = env('HOME') || join(CONFIG, 'rangeur')
 const SESSION_FILE = join(HOME, 'session.json')
 const PENDING_FILE = join(HOME, 'pending-login.json')
 
@@ -156,7 +155,7 @@ function saveSession(s) {
 }
 
 /** A fresh access token, refreshed when it is about to expire; null when logged out */
-const API_TOKEN = /^(rg|lp)_[0-9a-f]{48}$/
+const API_TOKEN = /^rg_[0-9a-f]{48}$/
 /** An API token in use: RANGEUR_TOKEN, or one saved by `login --token` */
 function apiToken() {
   const fromEnv = env('TOKEN')?.trim()
