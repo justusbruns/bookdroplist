@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
   url.searchParams.set('type', type)
   url.searchParams.set('next', next)
   // The logo in the mail comes from the live site, also for links to localhost
-  const { subject, text, html } = mail(lang, url.toString(), next.startsWith('/cli/'), site.startsWith('http://') ? SITES[0] : site)
+  const { subject, text, html } = mail(lang, url.toString(), next.startsWith('/cli/'), SITES[0])
 
   const sent = await fetch('https://api.resend.com/emails', {
     method: 'POST',
