@@ -117,7 +117,7 @@ async function siteConfig() {
     throw new CliError(`Cannot reach ${SITE}: ${e.message}`)
   })
   if (!r.ok) throw new CliError(`${SITE} has no command line support (HTTP ${r.status})`)
-  // Follow the site to its main address (rangeur.com → www.rangeur.com), so
+  // Follow the site to its main address (www.rangeur.com → rangeur.com), so
   // later requests need no redirect: fetch drops the Authorization header on one
   BASE = new URL(r.url).origin
   const c = await r.json()

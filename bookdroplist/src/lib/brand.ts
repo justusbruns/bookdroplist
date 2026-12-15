@@ -1,6 +1,6 @@
 /**
- * The site's own domain. Vercel serves it on www.rangeur.com and redirects
- * there, keeping the path; the sign-in settings in Supabase allow rangeur.com
+ * The site's own domain, without www (www.rangeur.com redirects here); the
+ * sign-in settings in Supabase allow it
  */
 export const PRODUCTION_URL = 'https://rangeur.com'
 
