@@ -3,7 +3,7 @@ import { normalizeIsbn } from './isbn'
 import { DAY, fetchJson, withParams } from './http'
 import { USER_AGENT } from './brand'
 import { nearWord, normalize, personName, repairTitle, sameTitle } from './text'
-import { googleBooks, googleQuery, inventaireIsbn, inventaireWorks } from './sources'
+import { appleBooks, googleBooks, googleQuery, inventaireIsbn, inventaireWorks } from './sources'
 import type { WorkCandidate } from './types'
 
 // Resolving books to Open Library works. A work is the book independent of
@@ -113,13 +113,16 @@ export async function olResolve(title: string, author?: string): Promise<WorkCan
   return hits.map((h, i) => ({ h, s: score(h, i) })).sort((a, b) => b.s - a.s)[0].h
 }
 
-/** The candidates that are this book: same title, and same author when both are known */
+/**
+ * The candidates that are this book: same title, and when both authors are
+ * known, a name in common ("Ottolenghi & Goh" and "Yotam Ottolenghi")
+ */
 function sameBooks(title: string, author: string | undefined, list: WorkCandidate[]): WorkCandidate[] {
-  const surname = author ? normalize(author).split(' ').pop() : undefined
+  const names = author ? normalize(author).split(' ').filter((w) => w.length > 2) : []
   return list.filter(
     (c) =>
       sameTitle(c.title, title) &&
-      (!surname || !c.author || normalize(c.author).split(' ').some((w) => nearWord(w, surname))),
+      (!names.length || !c.author || normalize(c.author).split(' ').some((w) => names.some((n) => nearWord(w, n)))),
   )
 }
 
@@ -147,6 +150,11 @@ export async function resolveWork(title: string, author?: string): Promise<WorkC
     const editions = sameBooks(name, author, google)
     const cover = await coverForIsbns([other?.isbn, ...editions.map((e) => e.isbn)])
     if (cover) other = { ...(other ?? editions[0]), coverUrl: cover }
+  }
+  // The e-book's cover, as a last resort
+  if (!other?.coverUrl) {
+    const ebook = sameBook(name, author, (await appleBooks([title, author].filter(Boolean).join(' '))).filter((c) => c.coverUrl))
+    if (ebook) other = other ? { ...other, coverUrl: ebook.coverUrl } : ebook
   }
   if (!ol) return other ?? null
   return { ...ol, coverUrl: other?.coverUrl ?? null }
@@ -194,7 +202,8 @@ export async function searchWorks(query: string, limit = 10): Promise<WorkCandid
   add(google)
   if (results.length < 3) add((await inv).filter((w) => titleInQuery(w.title, q)))
   const shown = results.slice(0, limit)
-  // The first books without a cover but with an ISBN: a cover by ISBN
+  // The first books without a cover: one by ISBN, else the e-book's
+  const ebooks = shown.some((w) => !w.coverUrl) ? appleBooks(q, 8) : Promise.resolve([])
   await Promise.all(
     shown
       .filter((w) => !w.coverUrl && w.isbn)
@@ -203,6 +212,8 @@ export async function searchWorks(query: string, limit = 10): Promise<WorkCandid
         w.coverUrl = await coverForIsbns([w.isbn])
       }),
   )
+  const ebookCovers = new Map((await ebooks).filter((e) => e.coverUrl).map((e) => [bookKey(e), e.coverUrl]))
+  for (const w of shown) w.coverUrl ??= ebookCovers.get(bookKey(w)) ?? null
   return shown
 }
 

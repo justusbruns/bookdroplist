@@ -38,7 +38,8 @@ export async function enrichWorks(client: SupabaseClient, bookIds: string[]): Pr
 
 /** Books tried in this instance's lifetime, so a list viewed again does not ask again */
 const coverTried = new Set<string>()
-const COVERS_PER_VIEW = 8
+// Few at a time: each one asks up to five sources, and this runs after the response
+const COVERS_PER_VIEW = 4
 
 /**
  * Look again for covers of books that have none: a source can have been
@@ -55,8 +56,9 @@ export async function fillCovers(client: SupabaseClient, bookIds: string[]): Pro
       const author = /^(onbekend|unknown)$/i.test(b.author) ? undefined : b.author
       const work = await resolveWork(b.title, author)
       if (!work?.coverUrl || !sameTitle(work.title, b.title)) return
-      const surname = author ? normalize(author).split(' ').pop() : undefined
-      if (surname && work.author && !normalize(work.author).includes(surname)) return
+      // A name in common with the author, when both are known
+      const names = author ? normalize(author).split(' ').filter((w) => w.length > 2) : []
+      if (names.length && work.author && !names.some((n) => normalize(work.author).includes(n))) return
       await client.rpc('upsert_work', { p_work_id: null, p_title: b.title, p_author: b.author, p_cover_url: work.coverUrl })
     } catch (error) {
       console.error('Cover lookup failed', b.title, error)
