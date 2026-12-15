@@ -37,15 +37,15 @@ const COPY = {
   },
 }
 
-function mail(lang: 'nl' | 'en', link: string, forCli: boolean) {
+function mail(lang: 'nl' | 'en', link: string, forCli: boolean, site: string) {
   const t = COPY[lang]
   const text = `${forCli ? t.cli : t.intro}\n\n${link}\n\n${t.expires}\n${t.ignore}\n\nRangeur`
   const html = `<!doctype html><html><body style="margin:0;background:#f6f6f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#1c1c1c">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:40px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:16px;padding:32px">
-<tr><td style="font-family:Georgia,'Times New Roman',serif;font-size:26px;font-weight:600;padding-bottom:16px">Rangeur</td></tr>
+<tr><td style="padding-bottom:20px"><a href="${escape(site)}" style="text-decoration:none;color:#155dfb"><img src="${escape(site)}/email-logo.png" width="35" height="32" alt="" style="vertical-align:middle;border:0"><span style="vertical-align:middle;padding-left:8px;font-size:24px;font-weight:700;letter-spacing:-0.025em;color:#155dfb">Rangeur</span></a></td></tr>
 <tr><td style="font-size:16px;line-height:1.5;padding-bottom:24px">${escape(forCli ? t.cli : t.intro)}</td></tr>
-<tr><td style="padding-bottom:24px"><a href="${escape(link)}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:600;font-size:16px;padding:12px 24px;border-radius:999px">${escape(t.button)}</a></td></tr>
+<tr><td style="padding-bottom:24px"><a href="${escape(link)}" style="display:inline-block;background:#155dfb;color:#ffffff;text-decoration:none;font-weight:600;font-size:16px;padding:12px 24px;border-radius:999px">${escape(t.button)}</a></td></tr>
 <tr><td style="font-size:13px;line-height:1.5;color:#6b6b6b">${escape(t.expires)}<br>${escape(t.ignore)}</td></tr>
 </table></td></tr></table></body></html>`
   return { subject: t.subject, text, html }
@@ -93,7 +93,8 @@ Deno.serve(async (req) => {
   url.searchParams.set('token_hash', hash)
   url.searchParams.set('type', type)
   url.searchParams.set('next', next)
-  const { subject, text, html } = mail(lang, url.toString(), next.startsWith('/cli/'))
+  // The logo in the mail comes from the live site, also for links to localhost
+  const { subject, text, html } = mail(lang, url.toString(), next.startsWith('/cli/'), site.startsWith('http://') ? SITES[0] : site)
 
   const sent = await fetch('https://api.resend.com/emails', {
     method: 'POST',
