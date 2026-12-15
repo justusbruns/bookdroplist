@@ -1,4 +1,4 @@
--- Leesplank MVP data model (see SPEC). Additive: the code live before this
+-- MVP data model (see SPEC). Additive: the code live before this
 -- deploy keeps working. Existing tables map onto the spec:
 --   lists      = List   (name = title, share_url = slug)
 --   books      = Work   (+ openlibrary_work_id, the canonical match key)

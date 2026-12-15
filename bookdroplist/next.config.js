@@ -8,8 +8,6 @@ const nextConfig = {
       { source: '/list/:slug/edit', destination: '/l/:slug/bewerk', permanent: true },
       { source: '/list/:slug', destination: '/l/:slug', permanent: true },
       { source: '/dashboard', destination: '/', permanent: true },
-      // The command line tool before the rename
-      { source: '/leesplank.mjs', destination: '/rangeur.mjs', permanent: true },
     ]
   },
 }

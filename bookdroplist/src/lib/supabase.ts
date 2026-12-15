@@ -49,6 +49,6 @@ export const bearerToken = cache(async function bearerToken(): Promise<string | 
   const value = (await headers()).get('authorization') ?? ''
   const match = /^Bearer\s+([A-Za-z0-9._-]+)$/.exec(value)
   if (!match) return null
-  if (/^(rg|lp)_/.test(match[1])) return accessTokenFor(match[1])
+  if (match[1].startsWith('rg_')) return accessTokenFor(match[1])
   return match[1]
 })
