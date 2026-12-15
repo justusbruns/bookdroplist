@@ -2,7 +2,8 @@ import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { findWikidataWork } from './wikidata'
 import { mapLimit } from './async'
-import { resolveWork } from './works'
+import { authorFits, coverForIsbns, publisherIn, resolveWork } from './works'
+import { normalizeIsbn } from './isbn'
 import { normalize, repairTitle, sameTitle } from './text'
 import { authorAgrees, titleFit } from './recognize'
 
@@ -50,16 +51,22 @@ export async function fillCovers(client: SupabaseClient, bookIds: string[]): Pro
   const ids = [...new Set(bookIds)].filter((id) => !coverTried.has(id)).slice(0, COVERS_PER_VIEW)
   if (!ids.length) return
   ids.forEach((id) => coverTried.add(id))
-  const { data: books } = await client.from('books').select('title, author').in('id', ids).is('cover_url', null)
-  await mapLimit(books ?? [], CONCURRENCY, async (b: { title: string; author: string }) => {
+  const { data: books } = await client.from('books').select('title, author, isbn').in('id', ids).is('cover_url', null)
+  await mapLimit(books ?? [], CONCURRENCY, async (b: { title: string; author: string; isbn: string | null }) => {
     try {
+      const save = (cover: string) =>
+        client.rpc('upsert_work', { p_work_id: null, p_title: b.title, p_author: b.author, p_cover_url: cover })
+      // A book with its own ISBN: that edition's cover
+      const isbn = b.isbn ? normalizeIsbn(b.isbn) : null
+      const byIsbn = isbn ? await coverForIsbns([isbn]) : null
+      if (byIsbn) return void (await save(byIsbn))
+
       const author = /^(onbekend|unknown)$/i.test(b.author) ? undefined : b.author
       const work = await resolveWork(b.title, author)
       if (!work?.coverUrl || !sameTitle(work.title, b.title)) return
-      // A name in common with the author, when both are known
-      const names = author ? normalize(author).split(' ').filter((w) => w.length > 2) : []
-      if (names.length && work.author && !names.some((n) => normalize(work.author).includes(n))) return
-      await client.rpc('upsert_work', { p_work_id: null, p_title: b.title, p_author: b.author, p_cover_url: work.coverUrl })
+      // A publisher was checked by resolveWork itself
+      if (!publisherIn(author) && !authorFits(author, work.author, b.title, work.title)) return
+      await save(work.coverUrl)
     } catch (error) {
       console.error('Cover lookup failed', b.title, error)
     }
@@ -68,7 +75,7 @@ export async function fillCovers(client: SupabaseClient, bookIds: string[]): Pro
 
 /** Entries checked in this instance's lifetime, so a list viewed again does not ask again */
 const verified = new Set<string>()
-const CHECKS_PER_VIEW = 8
+const CHECKS_PER_VIEW = 4
 
 interface CheckEntry {
   id: string
@@ -116,4 +123,10 @@ export async function verifyEntries(client: SupabaseClient, listId: string, entr
       console.error('Checking a book failed', e.title, error)
     }
   })
+  // Books still without a cover (a translator read as author, a publisher
+  // like "Published by DK"): at least their cover
+  await fillCovers(
+    client,
+    todo.filter((e) => !e.coverUrl).map((e) => e.bookId),
+  )
 }

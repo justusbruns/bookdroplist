@@ -114,16 +114,48 @@ export async function olResolve(title: string, author?: string): Promise<WorkCan
 }
 
 /**
- * The candidates that are this book: same title, and when both authors are
- * known, a name in common ("Ottolenghi & Goh" and "Yotam Ottolenghi")
+ * Whether a found book's author fits the one read: a name in common
+ * ("Ottolenghi & Goh" and "Yotam Ottolenghi"), or either unknown. A long
+ * title that is exactly the same needs no author: the one read from a
+ * spine is sometimes the translator's ("Begrafenis in Berlijn").
  */
+export function authorFits(read: string | undefined, found: string | null | undefined, title: string, foundTitle: string): boolean {
+  const names = read ? normalize(read).split(' ').filter((w) => w.length > 2) : []
+  if (!names.length || !found) return true
+  if (normalize(found).split(' ').some((w) => names.some((n) => nearWord(w, n)))) return true
+  return normalize(title) === normalize(foundTitle) && normalize(title).split(' ').length >= 3
+}
+
+/** The candidates that are this book: same title, and an author that fits */
 function sameBooks(title: string, author: string | undefined, list: WorkCandidate[]): WorkCandidate[] {
-  const names = author ? normalize(author).split(' ').filter((w) => w.length > 2) : []
-  return list.filter(
-    (c) =>
-      sameTitle(c.title, title) &&
-      (!names.length || !c.author || normalize(c.author).split(' ').some((w) => names.some((n) => nearWord(w, n)))),
-  )
+  return list.filter((c) => sameTitle(c.title, title) && authorFits(author, c.author, title, c.title))
+}
+
+/**
+ * "Published by DK": what a reader takes from the spine of a travel guide or
+ * a map is its publisher, not a person
+ */
+export function publisherIn(author?: string | null): string | null {
+  return author?.match(/^published by\s+(.+)$/i)?.[1]?.split('/')[0].trim() || null
+}
+
+/**
+ * A book known by its publisher, like a travel guide: "London" by DK is "DK
+ * Eyewitness London". A candidate has all the title's words, and the
+ * publisher in its title or author, so "London Bridges" does not count.
+ */
+async function resolveByPublisher(title: string, publisher: string): Promise<WorkCandidate | null> {
+  const q = `${publisher} ${title}`
+  const [ol, google] = await Promise.all([olSearch({ q }, 8), googleBooks(q, 8)])
+  const want = normalize(title).split(' ').filter(Boolean)
+  const marks = normalize(publisher).split(' ').filter((w) => w.length > 1 && !['travel', 'publishing', 'books'].includes(w))
+  const fits = (c: WorkCandidate) => {
+    const has = new Set(normalize(c.title).split(' '))
+    const about = normalize(`${c.title} ${c.author}`).split(' ')
+    return want.every((w) => has.has(w)) && marks.some((m) => about.includes(m))
+  }
+  const found = [...ol, ...google].filter(fits)
+  return found.find((c) => c.coverUrl) ?? found[0] ?? null
 }
 
 /** The first candidate that is this book */
@@ -136,6 +168,8 @@ const sameBook = (title: string, author: string | undefined, list: WorkCandidate
  * them has a cover, the ISBNs Google knows for the book find one.
  */
 export async function resolveWork(title: string, author?: string): Promise<WorkCandidate | null> {
+  const publisher = publisherIn(author)
+  if (publisher) return resolveByPublisher(title, publisher)
   const [ol, byAuthor] = await Promise.all([olResolve(title, author), googleBooks(googleQuery(title, author), 8)])
   if (ol?.coverUrl) return ol
   // A misread author ("Lejo Siepe") finds nothing with inauthor: try the title alone
