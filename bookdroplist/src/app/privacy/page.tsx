@@ -21,6 +21,7 @@ const nl: { title: string; updated: string; sections: LegalSection[] } = {
           'Account: je e-mailadres, waarmee je inlogt via een link (we hebben geen wachtwoord van je), en als je die invult je naam en het adres van je eigen pagina.',
           'Je lijsten: de boeken erop, de naam, beschrijving en het soort lijst, wie er meedoet en, als je die kiest, een plek. Voor een privélijst bewaren we die plek afgerond op zo’n 500 meter, met de naam van de buurt; voor een openbare plek zoals een minibieb het precieze punt en het adres.',
           'Foto’s: een foto van je boeken wordt verkleind en naar een AI-dienst gestuurd om de boeken te lezen. We houden de foto alleen vast zolang dat lezen duurt en slaan hem niet op.',
+          'Covers: een foto die je zelf als cover van een boek kiest, bewaren we en is openbaar te zien, net als het boek.',
           'Links en tekst die je plakt: we halen de pagina op en laten de tekst door een AI-dienst lezen om er boeken in te vinden. De link van de pagina kan als bron bij een boek op je lijst komen te staan.',
           'Cookies: een inlogcookie zodat je ingelogd blijft en, als je een taal kiest, een cookie met die taal. Je keuze voor licht of donker staat alleen in je browser. We gebruiken geen advertentie- of analysecookies en volgen je niet over andere sites.',
         ],
@@ -31,7 +32,7 @@ const nl: { title: string; updated: string; sections: LegalSection[] } = {
       body: [
         'We delen gegevens alleen met de verwerkers die nodig zijn om Rangeur te laten werken:',
         [
-          'Supabase: database en inloggen.',
+          'Supabase: database, inloggen en zelfgekozen covers.',
           'Resend: verstuurt de inloglink naar je e-mailadres.',
           'Vercel: hosting van de website.',
           'Google (Gemini): leest de foto’s en teksten die je aanlevert, alleen om er boeken in te herkennen.',
@@ -90,6 +91,7 @@ const en: typeof nl = {
           'Account: your email address, which you log in with via a link (we hold no password of yours), and, if you fill them in, your name and the address of your own page.',
           'Your lists: the books on them, the name, description and kind of list, who takes part and, if you choose one, a place. For a private list we store that place rounded to about 500 metres, with the name of the neighbourhood; for a public spot such as a little free library, the exact point and its address.',
           'Photos: a photo of your books is scaled down and sent to an AI service to read the books. We hold the photo only while it is being read and do not store it.',
+          'Covers: a photo you choose yourself as a book’s cover is stored and is public, like the book.',
           'Links and text you paste: we fetch the page and have the text read by an AI service to find books in it. The page’s link may appear as the source of a book on your list.',
           'Cookies: a login cookie so you stay logged in and, if you choose a language, a cookie with that language. Your choice of light or dark is kept only in your browser. We use no advertising or analytics cookies and do not track you across other sites.',
         ],
@@ -100,7 +102,7 @@ const en: typeof nl = {
       body: [
         'We share data only with the processors needed to run Rangeur:',
         [
-          'Supabase: database and login.',
+          'Supabase: database, login and covers you choose yourself.',
           'Resend: sends the login link to your email address.',
           'Vercel: website hosting.',
           'Google (Gemini): reads the photos and texts you provide, only to recognise books in them.',

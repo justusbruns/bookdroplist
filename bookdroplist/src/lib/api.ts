@@ -3,7 +3,7 @@ import { NextResponse, after } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createSupabaseServerClient } from './supabase'
 import { getSession, type SessionData } from './session'
-import { enrichWorks } from './enrich'
+import { enrichWorks, fillCovers } from './enrich'
 import { newSlug } from './lists'
 import { checkHandle, suggestHandle } from './handle'
 import { DESCRIPTION_MAX } from './types'
@@ -96,6 +96,9 @@ interface SavedBook {
   source: Source | null
 }
 
+/** Books looked up right after loading: a whole shelf photo, not the four of a page view */
+const IMPORT_COVERS = 24
+
 /**
  * Each incoming book to a books.id (work), via the upsert_work database
  * function. Duplicates (same work twice) are merged; the first ISBN wins.
@@ -109,6 +112,7 @@ export async function upsertWorks(client: SupabaseClient, books: IncomingBook[])
         p_author: b.author ?? '',
         p_cover_url: b.coverUrl,
         p_publication_year: b.year,
+        p_isbn: b.isbn,
       })
       if (error || !data) {
         console.error('upsert_work failed', b.title, error)
@@ -128,8 +132,11 @@ export async function upsertWorks(client: SupabaseClient, books: IncomingBook[])
     }
   })
   const found = [...saved.values()]
-  // Link to Wikidata in the background, after the response is sent
-  after(() => enrichWorks(client, found.map((b) => b.bookId)))
+  // After the response is sent: link to Wikidata, and look up the ISBN and
+  // cover of books that came in without one, so they show up with a cover
+  // the first time instead of after a few views
+  const bookIds = found.map((b) => b.bookId)
+  after(() => Promise.all([enrichWorks(client, bookIds), fillCovers(client, bookIds, IMPORT_COVERS)]))
   return found
 }
 
