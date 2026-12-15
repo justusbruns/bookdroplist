@@ -11,9 +11,14 @@ const COVER_HOSTS = new Set([
   'cover.biblion.nl',
 ])
 
-/** Open Library's covers end up on archive.org: allowed as redirect targets only */
+/** A known cover source; Open Library's covers end up on archive.org, allowed as a redirect target only */
 export function isCoverHost(host: string, { redirect = false } = {}): boolean {
-  return COVER_HOSTS.has(host) || (redirect && (host === 'archive.org' || host.endsWith('.archive.org')))
+  return (
+    COVER_HOSTS.has(host) ||
+    // Apple Books' artwork servers: is1-ssl.mzstatic.com … is5-ssl.mzstatic.com
+    /^is\d-ssl\.mzstatic\.com$/.test(host) ||
+    (redirect && (host === 'archive.org' || host.endsWith('.archive.org')))
+  )
 }
 
 /** The address to show a cover from: through the proxy when it is a known source */

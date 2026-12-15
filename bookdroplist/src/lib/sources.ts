@@ -6,7 +6,8 @@ import type { WorkCandidate } from './types'
 
 // Book sources besides Open Library. Google Books knows most Dutch ISBNs and
 // has covers for them, but only answers with our own API key. Inventaire
-// (Wikidata) needs no key and has covers for many Dutch works.
+// (Wikidata) needs no key and has covers for many Dutch works. Apple Books
+// sells many books as e-books, usually with the printed book's cover.
 
 const yearIn = (s?: string) => {
   const y = s?.match(/\d{4}/)?.[0]
@@ -143,4 +144,36 @@ export async function inventaireIsbn(isbn: string): Promise<WorkCandidate | null
     year: typeof date === 'string' ? yearIn(date) : null,
     isbn,
   }
+}
+
+interface AppleBook {
+  trackName?: string
+  artistName?: string
+  artworkUrl100?: string
+  releaseDate?: string
+}
+
+/**
+ * Apple Books' e-books (no key needed). The artwork comes as a 100 pixel
+ * thumbnail; the same address gives 600 pixels.
+ */
+export async function appleBooks(q: string, limit = 5): Promise<WorkCandidate[]> {
+  if (!q.trim()) return []
+  const data = await fetchJson<{ results?: AppleBook[] }>(
+    withParams('https://itunes.apple.com/search', { term: q, media: 'ebook', country: 'nl', limit: String(limit) }),
+    { revalidate: DAY },
+  )
+  return (data?.results ?? []).flatMap((r) =>
+    r.trackName
+      ? [
+          {
+            workId: null,
+            title: r.trackName,
+            author: personName(r.artistName?.split(/\s*[&,]\s*/)[0]),
+            coverUrl: r.artworkUrl100?.replace(/\/\d+x\d+bb\.(jpg|png)$/, '/600x600bb.jpg') ?? null,
+            year: yearIn(r.releaseDate),
+          },
+        ]
+      : [],
+  )
 }
