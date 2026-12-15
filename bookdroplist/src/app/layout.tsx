@@ -7,12 +7,12 @@ import { THEME_SCRIPT } from '@/lib/theme'
 import { getLocale } from '@/lib/locale'
 import { messages } from '@/lib/i18n'
 import { LocaleProvider } from '@/components/i18n/LocaleProvider'
+import { SITE_URL as siteUrl } from '@/lib/brand'
 import './globals.css'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
 const crimson = Crimson_Text({ variable: '--font-crimson', subsets: ['latin'], weight: ['400', '600'] })
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
 
 const m = messages(
   {

@@ -1,17 +1,17 @@
 # rangeur: de Rangeur-app vanaf de command line
 
-Alles wat je op https://bookdroplist.vercel.app doet, kan ook vanaf de terminal: lijsten maken en bijhouden, boeken toevoegen, foto's van je boekenkast inlezen, lijsten samen bijhouden, en anderen hun lijsten bekijken. De CLI is gemaakt om een agent ermee te laten werken. Uitvoer is JSON, foutcodes zijn vast, en er is geen interactieve vraag.
+Alles wat je op https://rangeur.com doet, kan ook vanaf de terminal: lijsten maken en bijhouden, boeken toevoegen, foto's van je boekenkast inlezen, lijsten samen bijhouden, en anderen hun lijsten bekijken. De CLI is gemaakt om een agent ermee te laten werken. Uitvoer is JSON, foutcodes zijn vast, en er is geen interactieve vraag.
 
 Je hebt alleen Node 18 of nieuwer nodig. Er zijn geen dependencies.
 
 ## Instructies voor je agent
 
-Op je profiel, onder **API & CLI**, maak je een token en kopieer je kant-en-klare instructies voor je agent. Daar staat ook een link naar de volledige handleiding, die de agent zelf kan lezen op https://bookdroplist.vercel.app/agent.md (`?lang=en` voor Engels).
+Op je profiel, onder **API & CLI**, maak je een token en kopieer je kant-en-klare instructies voor je agent. Daar staat ook een link naar de volledige handleiding, die de agent zelf kan lezen op https://rangeur.com/agent.md (`?lang=en` voor Engels).
 
 ## Installeren
 
 ```sh
-curl -fsSL https://bookdroplist.vercel.app/rangeur.mjs -o ~/.local/bin/rangeur
+curl -fsSL https://rangeur.com/rangeur.mjs -o ~/.local/bin/rangeur
 chmod +x ~/.local/bin/rangeur
 rangeur status
 ```
@@ -20,7 +20,7 @@ Of zonder installeren: `node rangeur.mjs <command>`. Vanuit deze repo: `node cli
 
 ## Inloggen
 
-**Met een API-token (het makkelijkst, ook voor agents).** Maak er een op je profiel, onder **API & CLI** (https://bookdroplist.vercel.app/profiel#api). Je ziet het token maar één keer. Daar zie je ook wanneer elk token voor het laatst is gebruikt, en je kunt het daar intrekken.
+**Met een API-token (het makkelijkst, ook voor agents).** Maak er een op je profiel, onder **API & CLI** (https://rangeur.com/profiel#api). Je ziet het token maar één keer. Daar zie je ook wanneer elk token voor het laatst is gebruikt, en je kunt het daar intrekken.
 
 ```sh
 export RANGEUR_TOKEN=rg_…          # per sessie, of in de omgeving van je agent
@@ -63,7 +63,7 @@ De sessie staat in `~/.config/rangeur/session.json` (rechten 0600). Een andere p
 
 **Een `<lijst>`** mag zijn:
 - de code (`xje8w98wn2`);
-- een link (`https://bookdroplist.vercel.app/l/xje8w98wn2` of `https://bookdroplist.vercel.app/justus/favorieten`);
+- een link (`https://rangeur.com/l/xje8w98wn2` of `https://rangeur.com/justus/favorieten`);
 - de naam van een van je eigen lijsten.
 
 **Een `<boek>` op een lijst** is zijn nummer uit `show` (1, 2, …), zijn `entryId`, of een stuk van de titel.
@@ -111,7 +111,7 @@ Voorbeelden:
 rangeur create "Te lezen" --book "Tirza by Arnon Grunberg" --book 9780141036144
 rangeur add "Te lezen" "De avonden door Gerard Reve"
 rangeur show "Te lezen" --json | jq '.books[] | .title'
-rangeur copy https://bookdroplist.vercel.app/l/xje8w98wn2 all --new --name "Tips van Justus"
+rangeur copy https://rangeur.com/l/xje8w98wn2 all --new --name "Tips van Justus"
 rangeur scan kast1.jpg kast2.jpg --new --name "Mijn boekenkast"
 rangeur import goodreads_library_export.csv --to "Gelezen"
 rangeur order "Te lezen" --by author

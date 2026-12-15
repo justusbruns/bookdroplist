@@ -12,7 +12,7 @@ import { suggestHandle } from '@/lib/handle'
 import ThemeToggle from '@/components/ThemeToggle'
 import ApiSection, { type ApiToken } from '@/components/profile/ApiSection'
 import { agentPrompt } from '@/lib/agent'
-import { siteOrigin } from '@/lib/site'
+import { SITE_URL } from '@/lib/brand'
 import LanguageSelect from '@/components/i18n/LanguageSelect'
 import type { Metadata } from 'next'
 import { messages } from '@/lib/i18n'
@@ -48,7 +48,7 @@ export default async function ProfilePage() {
   const t = m[locale]
 
   const client = await db()
-  const [{ data: me }, lists, handle, { data: tokenRows }, origin] = await Promise.all([
+  const [{ data: me }, lists, handle, { data: tokenRows }] = await Promise.all([
     client
       .from('users')
       .select('display_name, handle')
@@ -62,10 +62,9 @@ export default async function ProfilePage() {
       .select('id, name, token_prefix, created_at, last_used_at')
       .is('revoked_at', null)
       .order('created_at', { ascending: false }),
-    siteOrigin(),
   ])
   const tokens: ApiToken[] = (tokenRows ?? []).map((r) => ({ id: r.id, name: r.name, prefix: r.token_prefix, createdAt: r.created_at, lastUsedAt: r.last_used_at }))
-  const site = (process.env.NEXT_PUBLIC_SITE_URL || origin).replace(/\/+$/, '')
+  const site = SITE_URL
   const name = me?.display_name ?? null
   const books = lists.reduce((n, l) => n + l.bookCount, 0)
 
