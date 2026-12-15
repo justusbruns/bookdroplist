@@ -82,6 +82,8 @@ Deno.serve(async (req) => {
     ;({ data: link, error } = await admin.auth.admin.generateLink({ type: 'magiclink', email }))
   }
   const hash = link?.properties?.hashed_token
+  // A new, unconfirmed address gets a sign-up link; anyone else a magic link
+  const type = link?.properties?.verification_type === 'signup' ? 'signup' : 'magiclink'
   if (error || !hash) {
     console.error('generateLink failed', error?.message)
     return json({ error: 'failed' }, 500)
@@ -89,7 +91,7 @@ Deno.serve(async (req) => {
 
   const url = new URL('/api/auth/verify', site)
   url.searchParams.set('token_hash', hash)
-  url.searchParams.set('type', 'magiclink')
+  url.searchParams.set('type', type)
   url.searchParams.set('next', next)
   const { subject, text, html } = mail(lang, url.toString(), next.startsWith('/cli/'))
 

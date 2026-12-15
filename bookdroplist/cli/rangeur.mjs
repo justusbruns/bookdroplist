@@ -105,6 +105,9 @@ function writeJson(file, data) {
 }
 
 let SITE = (env('SITE') || DEFAULT_SITE).replace(/\/+$/, '')
+// Where requests go: the site's main address, once siteConfig() has followed
+// its redirect. SITE stays as given, to know which site a saved login is for
+let BASE = null
 let LANG = env('LANG') === 'en' ? 'en' : 'nl'
 
 let configCache = null
@@ -116,8 +119,7 @@ async function siteConfig() {
   if (!r.ok) throw new CliError(`${SITE} has no command line support (HTTP ${r.status})`)
   // Follow the site to its main address (rangeur.com → www.rangeur.com), so
   // later requests need no redirect: fetch drops the Authorization header on one
-  const served = new URL(r.url).origin
-  if (served !== new URL(SITE).origin) SITE = served
+  BASE = new URL(r.url).origin
   const c = await r.json()
   configCache = { ...c, supabaseUrl: String(c.supabaseUrl ?? '').trim().replace(/\/+$/, ''), anonKey: String(c.anonKey ?? '').trim() }
   return configCache
@@ -194,7 +196,7 @@ async function api(method, path, { body, form, auth: needAuth = false, stream = 
   await siteConfig()
   const token = await accessToken()
   if (needAuth && !token) throw new CliError('Not logged in. Run: rangeur login <email>', 2)
-  const url = new URL(path, SITE)
+  const url = new URL(path, BASE || SITE)
   for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v))
   const headers = { 'User-Agent': UA, Cookie: `lang=${LANG}`, Accept: 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`
@@ -440,17 +442,7 @@ command('login', 'login --token <rg_…|-> | login <email> [--no-wait] | login -
   writeJson(PENDING_FILE, { site: SITE, code, secret, verifier, email, started: Date.now() })
   // Rangeur sends the link (an address without an account gets one); it comes
   // back to the site, which hands it to this waiting command
-  const address = email.trim().toLowerCase()
-  try {
-    await api('POST', '/api/auth/request', { body: { email: address, redirect: `/cli/${code}`, lang: LANG } })
-  } catch (e) {
-    if (e?.extra?.status !== 409) throw e
-    // A site that does not send its own links yet: Supabase sends it
-    const back = new URL('/api/auth/verify', (await siteConfig()).site || SITE)
-    back.searchParams.set('next', `/cli/${code}`)
-    const challenge = createHash('sha256').update(verifier).digest('base64url')
-    await auth(`/otp?redirect_to=${encodeURIComponent(back.toString())}`, { email: address, create_user: true, code_challenge: challenge, code_challenge_method: 's256' })
-  }
+  await api('POST', '/api/auth/request', { body: { email: email.trim().toLowerCase(), redirect: `/cli/${code}`, lang: LANG } })
   note(`A login link was sent to ${email}. Open it (on any device) to log in here.`)
   note('If opening it logs in your browser instead, copy the link from the email and run: rangeur login --link "<link>"')
   if (flags['no-wait']) return out({ ok: true, waiting: true, email, next: 'rangeur login --wait' }, 'Run `rangeur login --wait` after opening the link.')
