@@ -139,6 +139,8 @@ export function publisherIn(author?: string | null): string | null {
   return author?.match(/^published by\s+(.+)$/i)?.[1]?.split('/')[0].trim() || null
 }
 
+const GUIDE_WORDS = ['eyewitness', 'travel', 'guide', 'guides', 'top', '10', 'pocket', 'city', 'map', 'pull', 'out', 'the', 'and', 'en', 'und', 'y', 'reisgids', 'capitool', 'vis', 'a']
+
 /**
  * A book known by its publisher, like a travel guide: "London" by DK is "DK
  * Eyewitness London". A candidate has all the title's words, and the
@@ -149,10 +151,13 @@ async function resolveByPublisher(title: string, publisher: string): Promise<Wor
   const [ol, google] = await Promise.all([olSearch({ q }, 8), googleBooks(q, 8)])
   const want = normalize(title).split(' ').filter(Boolean)
   const marks = normalize(publisher).split(' ').filter((w) => w.length > 1 && !['travel', 'publishing', 'books'].includes(w))
+  // Besides the title, only the publisher's and a guide's own words: "DK
+  // Eyewitness Travel Barcelona", not "Österreich Reisetagebuch"
+  const allowed = new Set([...want, ...marks, ...GUIDE_WORDS])
   const fits = (c: WorkCandidate) => {
-    const has = new Set(normalize(c.title).split(' '))
+    const has = normalize(c.title).split(' ')
     const about = normalize(`${c.title} ${c.author}`).split(' ')
-    return want.every((w) => has.has(w)) && marks.some((m) => about.includes(m))
+    return want.every((w) => has.includes(w)) && has.every((w) => allowed.has(w)) && marks.some((m) => about.includes(m))
   }
   const found = [...ol, ...google].filter(fits)
   return found.find((c) => c.coverUrl) ?? found[0] ?? null
@@ -170,7 +175,10 @@ const sameBook = (title: string, author: string | undefined, list: WorkCandidate
 export async function resolveWork(title: string, author?: string): Promise<WorkCandidate | null> {
   const publisher = publisherIn(author)
   if (publisher) return resolveByPublisher(title, publisher)
-  const [ol, byAuthor] = await Promise.all([olResolve(title, author), googleBooks(googleQuery(title, author), 8)])
+  const [best, byAuthor] = await Promise.all([olResolve(title, author), googleBooks(googleQuery(title, author), 8)])
+  // Open Library's best hit can be another book ("Sweet Revenge" for Ottolenghi's
+  // "Sweet"): one by someone else does not count, so the other sources get a turn
+  const ol = best && authorFits(author, best.author, title, best.title) ? best : null
   if (ol?.coverUrl) return ol
   // A misread author ("Lejo Siepe") finds nothing with inauthor: try the title alone
   const google = byAuthor.length || !author ? byAuthor : await googleBooks(googleQuery(title), 8)
