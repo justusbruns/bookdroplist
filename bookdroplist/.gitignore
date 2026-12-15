@@ -44,4 +44,3 @@ next-env.d.ts
 /public/zxing/
 
 # the command line tool, copied from cli/ at build time
-/public/rangeur.mjs

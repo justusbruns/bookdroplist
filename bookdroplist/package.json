@@ -4,13 +4,12 @@
   "private": true,
   "scripts": {
     "copy-wasm": "node -e \"require('fs').mkdirSync('public/zxing',{recursive:true});require('fs').copyFileSync(require.resolve('zxing-wasm/reader/zxing_reader.wasm'),'public/zxing/zxing_reader.wasm')\"",
-    "predev": "npm run copy-wasm && npm run copy-cli",
+    "predev": "npm run copy-wasm",
     "dev": "next dev --turbopack",
-    "prebuild": "npm run copy-wasm && npm run copy-cli",
+    "prebuild": "npm run copy-wasm",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
-    "copy-cli": "node -e \"require('fs').copyFileSync('cli/rangeur.mjs','public/rangeur.mjs')\""
+    "lint": "eslint"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
