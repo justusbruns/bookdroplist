@@ -32,8 +32,9 @@ export default function BookCover({
 }) {
   const t = useT(m)
   const [failed, setFailed] = useState(false)
-  // The cover's own width/height: wider books stand lower in the 2:3 slot
-  // instead of losing their sides; taller ones are trimmed a little to 2:3
+  // The cover's own width/height. Every book is as wide as its 2:3 slot and
+  // stands on its bottom: wider books are lower, narrower ones taller (they
+  // reach up into the space above the slot)
   const [ratio, setRatio] = useState<number | null>(null)
   const showImage = !!coverUrl && !failed
   const img = useRef<HTMLImageElement>(null)
@@ -48,8 +49,8 @@ export default function BookCover({
   }, [coverUrl])
 
   return (
-    <div className={cn('book-perspective', showImage && 'flex aspect-[2/3] items-end', className)}>
-      <div className={cn('w-full', flat ? 'overflow-hidden rounded-[2px_4px_4px_2px] shadow-md' : 'realistic-book-cover')}>
+    <div className={cn('book-perspective', showImage && 'flex aspect-[2/3] min-h-0 items-end', className)}>
+      <div className={cn('w-full shrink-0', flat ? 'overflow-hidden rounded-[2px_4px_4px_2px] shadow-md' : 'realistic-book-cover')}>
         {showImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -76,7 +77,11 @@ export default function BookCover({
   )
 }
 
-/** The ratio to show a cover at: its own, between 2:3 and square */
+/**
+ * The ratio to show a cover at: its own, between square and a tall pocket
+ * book (3:5, a tenth taller than the slot, which still fits in the gap above
+ * it); only covers taller than that are trimmed a little
+ */
 function fit(el: HTMLImageElement): number {
-  return Math.min(1, Math.max(2 / 3, el.naturalWidth / el.naturalHeight))
+  return Math.min(1, Math.max(3 / 5, el.naturalWidth / el.naturalHeight))
 }
