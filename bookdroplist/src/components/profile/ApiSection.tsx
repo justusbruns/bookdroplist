@@ -20,7 +20,6 @@ const m = messages(
   {
     title: 'API & CLI',
     intro: 'Laat je eigen AI-agent of een script je lijsten bijhouden met de Leesplank-CLI. Alles wat je op de site kunt, werkt daar ook.',
-    notReady: 'API-tokens zijn nog niet actief op deze server. Je agent kan wel inloggen met een link in je mail (zie de handleiding).',
     namePlaceholder: 'Naam, bijv. "Mijn agent"',
     name: 'Naam van het token',
     defaultName: 'Mijn agent',
@@ -46,7 +45,6 @@ const m = messages(
   {
     title: 'API & CLI',
     intro: 'Let your own AI agent or a script keep your lists with the Leesplank command-line tool. Everything you can do on the site works there too.',
-    notReady: 'API tokens are not active on this server yet. Your agent can log in with a link in your email instead (see the guide).',
     namePlaceholder: 'Name, e.g. "My agent"',
     name: 'Token name',
     defaultName: 'My agent',
@@ -72,7 +70,7 @@ const m = messages(
 )
 
 /** Profile section where you make and revoke API tokens for the CLI and your own agent */
-export default function ApiSection({ initialTokens, ready, instructions }: { initialTokens: ApiToken[]; ready: boolean; instructions: string }) {
+export default function ApiSection({ initialTokens, instructions }: { initialTokens: ApiToken[]; instructions: string }) {
   const t = useT(m)
   const locale = useLocale()
   const [tokens, setTokens] = useState(initialTokens)
@@ -129,8 +127,7 @@ export default function ApiSection({ initialTokens, ready, instructions }: { ini
       <h2 className="font-medium">{t.title}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{t.intro}</p>
 
-      {ready ? (
-        <form onSubmit={create} className="mt-4 flex gap-2">
+      <form onSubmit={create} className="mt-4 flex gap-2">
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -143,9 +140,6 @@ export default function ApiSection({ initialTokens, ready, instructions }: { ini
             {busy ? <Loader2 className="animate-spin" /> : <KeyRound />} {t.create}
           </Button>
         </form>
-      ) : (
-        <p className="mt-4 rounded-lg bg-muted p-3 text-sm text-muted-foreground">{t.notReady}</p>
-      )}
 
       {fresh && (
         <div className="mt-3 space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-3">

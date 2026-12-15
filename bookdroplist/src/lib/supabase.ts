@@ -7,8 +7,8 @@ import { accessTokenFor } from './apiTokens'
 
 // One client per request, acting as the visitor: the anon key plus the
 // logged-in user's Supabase Auth session from the cookies. Row Level Security
-// in the database decides what that user may read and change. (Only the first
-// use of a personal API token needs the service-role key, to sign in as its user.)
+// in the database decides what that user may read and change, so the app needs
+// no service-role key.
 export const createSupabaseServerClient = cache(async function createSupabaseServerClient() {
   // Read cookies first: this also marks every page that uses it as dynamic
   const cookieStore = await cookies()

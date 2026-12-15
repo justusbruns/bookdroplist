@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import { headers } from 'next/headers'
 import { authed, body, handle, HttpError } from '@/lib/api'
-import { apiTokensReady } from '@/lib/apiTokens'
 
 interface TokenRow {
   id: string
@@ -22,7 +21,7 @@ export const GET = handle(async () => {
     .is('revoked_at', null)
     .order('created_at', { ascending: false })
   if (error) throw error
-  return NextResponse.json({ ready: apiTokensReady(), tokens: (data as TokenRow[]).map(json) })
+  return NextResponse.json({ tokens: (data as TokenRow[]).map(json) })
 })
 
 // A new token, returned in full this once
