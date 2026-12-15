@@ -34,8 +34,14 @@ async function isbnCover(isbn: string): Promise<string | null> {
 const biblionUrl = (isbn: string) =>
   `https://cover.biblion.nl/coverlist.dll?doctype=morebutton&bibliotheek=oba&style=0&ppn=&isbn=${isbn}&size=500`
 
-async function biblionCover(isbn: string): Promise<string | null> {
-  const url = biblionUrl(isbn)
+/**
+ * The cover the German National Library shows (from the German book trade's
+ * catalogue): German and many other European books Biblion does not know
+ */
+const dnbUrl = (isbn: string) => `https://portal.dnb.de/opac/mvb/cover?isbn=${isbn}`
+
+/** The address, when it gives a real picture (not an empty one or an error page) */
+async function imageAt(url: string): Promise<string | null> {
   try {
     const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(5000) })
     const body = res.ok && res.headers.get('content-type')?.startsWith('image/jpeg') ? await res.arrayBuffer() : null
@@ -47,12 +53,13 @@ async function biblionCover(isbn: string): Promise<string | null> {
 
 /**
  * A cover for one of a book's ISBNs (its editions): the Dutch libraries' first,
- * which is the sharpest, then Open Library's
+ * which is the sharpest, then the German library's, then Open Library's
  */
 export async function coverForIsbns(isbns: (string | null | undefined)[]): Promise<string | null> {
   for (const isbn of [...new Set(isbns.filter((i): i is string => !!i))].slice(0, 4)) {
-    const [biblion, ol] = await Promise.all([biblionCover(isbn), isbnCover(isbn)])
-    if (biblion ?? ol) return biblion ?? ol
+    const found = await Promise.all([imageAt(biblionUrl(isbn)), imageAt(dnbUrl(isbn)), isbnCover(isbn)])
+    const cover = found.find(Boolean)
+    if (cover) return cover
   }
   return null
 }
