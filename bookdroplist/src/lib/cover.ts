@@ -8,6 +8,7 @@ const COVER_HOSTS = new Set([
   'books.google.com',
   'books.googleusercontent.com',
   'i.gr-assets.com',
+  'cover.biblion.nl',
 ])
 
 /** Open Library's covers end up on archive.org: allowed as redirect targets only */

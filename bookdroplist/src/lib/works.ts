@@ -1,6 +1,7 @@
 import 'server-only'
 import { normalizeIsbn } from './isbn'
 import { DAY, fetchJson, withParams } from './http'
+import { USER_AGENT } from './brand'
 import { nearWord, normalize, personName, repairTitle, sameTitle } from './text'
 import { googleBooks, googleQuery, inventaireIsbn, inventaireWorks } from './sources'
 import type { WorkCandidate } from './types'
@@ -23,6 +24,37 @@ async function isbnCover(isbn: string): Promise<string | null> {
   } catch {
     return null
   }
+}
+
+/**
+ * The cover Dutch public libraries show (NBD Biblion), 500 pixels wide. It
+ * knows most books sold in the Netherlands, also those without a cover at
+ * Open Library or Google; for an unknown ISBN it answers with an empty image.
+ */
+const biblionUrl = (isbn: string) =>
+  `https://cover.biblion.nl/coverlist.dll?doctype=morebutton&bibliotheek=oba&style=0&ppn=&isbn=${isbn}&size=500`
+
+async function biblionCover(isbn: string): Promise<string | null> {
+  const url = biblionUrl(isbn)
+  try {
+    const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(5000) })
+    const body = res.ok && res.headers.get('content-type')?.startsWith('image/jpeg') ? await res.arrayBuffer() : null
+    return body && body.byteLength > 1000 ? url : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * A cover for one of a book's ISBNs (its editions): the Dutch libraries' first,
+ * which is the sharpest, then Open Library's
+ */
+export async function coverForIsbns(isbns: (string | null | undefined)[]): Promise<string | null> {
+  for (const isbn of [...new Set(isbns.filter((i): i is string => !!i))].slice(0, 4)) {
+    const [biblion, ol] = await Promise.all([biblionCover(isbn), isbnCover(isbn)])
+    if (biblion ?? ol) return biblion ?? ol
+  }
+  return null
 }
 const yearIn = (s?: string) => {
   const y = s?.match(/\d{4}/)?.[0]
@@ -81,20 +113,24 @@ export async function olResolve(title: string, author?: string): Promise<WorkCan
   return hits.map((h, i) => ({ h, s: score(h, i) })).sort((a, b) => b.s - a.s)[0].h
 }
 
-/** The first candidate that is this book: same title, and same author when both are known */
-function sameBook(title: string, author: string | undefined, list: WorkCandidate[]): WorkCandidate | undefined {
+/** The candidates that are this book: same title, and same author when both are known */
+function sameBooks(title: string, author: string | undefined, list: WorkCandidate[]): WorkCandidate[] {
   const surname = author ? normalize(author).split(' ').pop() : undefined
-  return list.find(
+  return list.filter(
     (c) =>
       sameTitle(c.title, title) &&
       (!surname || !c.author || normalize(c.author).split(' ').some((w) => nearWord(w, surname))),
   )
 }
 
+/** The first candidate that is this book */
+const sameBook = (title: string, author: string | undefined, list: WorkCandidate[]) => sameBooks(title, author, list)[0]
+
 /**
  * A book read from a photo. Open Library gives the work id that ties
  * translations together; Google Books and Inventaire fill in a missing cover,
- * or stand in when Open Library does not know the book at all.
+ * or stand in when Open Library does not know the book at all. When none of
+ * them has a cover, the ISBNs Google knows for the book find one.
  */
 export async function resolveWork(title: string, author?: string): Promise<WorkCandidate | null> {
   const [ol, byAuthor] = await Promise.all([olResolve(title, author), googleBooks(googleQuery(title, author), 8)])
@@ -103,9 +139,15 @@ export async function resolveWork(title: string, author?: string): Promise<WorkC
   const google = byAuthor.length || !author ? byAuthor : await googleBooks(googleQuery(title), 8)
   // Of the editions Google knows, one with a cover first
   const withCover = (list: WorkCandidate[]) => [...list.filter((c) => c.coverUrl), ...list.filter((c) => !c.coverUrl)]
-  const other =
-    sameBook(ol?.title ?? title, author, withCover(google)) ??
-    sameBook(ol?.title ?? title, author, withCover(await inventaireWorks([title, author].filter(Boolean).join(' '), 3)))
+  const name = ol?.title ?? title
+  let other =
+    sameBook(name, author, withCover(google)) ??
+    sameBook(name, author, withCover(await inventaireWorks([title, author].filter(Boolean).join(' '), 3)))
+  if (!other?.coverUrl) {
+    const editions = sameBooks(name, author, google)
+    const cover = await coverForIsbns([other?.isbn, ...editions.map((e) => e.isbn)])
+    if (cover) other = { ...(other ?? editions[0]), coverUrl: cover }
+  }
   if (!ol) return other ?? null
   return { ...ol, coverUrl: other?.coverUrl ?? null }
 }
@@ -151,7 +193,17 @@ export async function searchWorks(query: string, limit = 10): Promise<WorkCandid
   add(ol.map((h) => ({ ...h, title: repairTitle(h.title, q) })))
   add(google)
   if (results.length < 3) add((await inv).filter((w) => titleInQuery(w.title, q)))
-  return results.slice(0, limit)
+  const shown = results.slice(0, limit)
+  // The first books without a cover but with an ISBN: a cover by ISBN
+  await Promise.all(
+    shown
+      .filter((w) => !w.coverUrl && w.isbn)
+      .slice(0, 4)
+      .map(async (w) => {
+        w.coverUrl = await coverForIsbns([w.isbn])
+      }),
+  )
+  return shown
 }
 
 interface OLEdition {
@@ -207,5 +259,5 @@ export async function lookupIsbn(input: string): Promise<WorkCandidate | null> {
       : google
         ? { ...google, isbn }
         : await inventaireIsbn(isbn)
-  return found && { ...found, coverUrl: found.coverUrl ?? google?.coverUrl ?? (await isbnCover(isbn)) }
+  return found && { ...found, coverUrl: found.coverUrl ?? google?.coverUrl ?? (await coverForIsbns([isbn])) }
 }
