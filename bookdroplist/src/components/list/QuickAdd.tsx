@@ -39,8 +39,9 @@ export default function QuickAdd({ slug }: { slug: string }) {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="group block w-full text-left" aria-label={t.addBook}>
-        <div className="book-perspective">
-          <div className="add-book-card">
+        {/* On the same shelf as the covers: standing on the bottom of a 3:5 slot */}
+        <div className="book-perspective flex aspect-[3/5] items-end">
+          <div className="add-book-card w-full">
             <Plus className="size-16" strokeWidth={1.5} />
           </div>
         </div>

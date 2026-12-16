@@ -191,7 +191,7 @@
 
   /* Book grid: 2 on phones, more on wider screens */
   .book-grid {
-    @apply grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5;
+    @apply grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5;
   }
 
   .line-clamp-1 {
