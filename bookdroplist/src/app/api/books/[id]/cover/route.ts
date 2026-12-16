@@ -1,18 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authed, handle, HttpError } from '@/lib/api'
+import { extensionFor, imageType } from '@/lib/image'
 
 type Ctx = { params: Promise<{ id: string }> }
 
 const MAX_BYTES = 2 * 1024 * 1024
-
-/** The picture's type from its first bytes, not from what the browser says */
-function imageType(bytes: Uint8Array): 'image/jpeg' | 'image/png' | 'image/webp' | null {
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg'
-  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'image/png'
-  const text = new TextDecoder().decode(bytes.slice(0, 12))
-  if (text.startsWith('RIFF') && text.endsWith('WEBP')) return 'image/webp'
-  return null
-}
 
 /**
  * A cover photographed by someone who keeps a list with this book (owner or
@@ -31,7 +23,7 @@ export const POST = handle(async (request: NextRequest, { params }: Ctx) => {
   const type = imageType(bytes)
   if (!type) throw new HttpError(400, { nl: 'Dit is geen foto', en: 'This is not a photo' })
 
-  const path = `${session.userId}/${id}-${Date.now()}.${type.split('/')[1].replace('jpeg', 'jpg')}`
+  const path = `${session.userId}/${id}-${Date.now()}.${extensionFor(type)}`
   const { error: uploadError } = await client.storage.from('covers').upload(path, bytes, { contentType: type })
   if (uploadError) {
     console.error('Cover upload failed', uploadError)

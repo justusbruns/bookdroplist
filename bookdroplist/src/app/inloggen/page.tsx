@@ -11,13 +11,13 @@ const m = messages(
   {
     metaTitle: 'Inloggen',
     title: 'Inloggen',
-    subtitle: 'Vul je e-mailadres in. Je krijgt een link waarmee je direct binnen bent.',
+    subtitle: 'Vul je e-mailadres in. Je krijgt een link waarmee je direct binnen bent, of log in met je wachtwoord.',
     expired: 'Die link werkte niet meer. Vraag een nieuwe aan.',
   },
   {
     metaTitle: 'Log in',
     title: 'Log in',
-    subtitle: 'Enter your email address. You’ll get a link that signs you straight in.',
+    subtitle: 'Enter your email address. You’ll get a link that signs you straight in, or log in with your password.',
     expired: 'That link no longer works. Ask for a new one.',
   },
 )

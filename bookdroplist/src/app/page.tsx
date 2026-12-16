@@ -18,7 +18,7 @@ const m = messages(
     heading: 'Van boekenplank naar deelbare lijst',
     intro: 'Eén foto van je kast en je hebt een lijst van je boeken. Deel hem met wie je wilt.',
     start: 'Begin met je e-mailadres',
-    noPassword: 'Geen wachtwoord: je krijgt een link per mail.',
+    noPassword: 'Geen wachtwoord nodig: je krijgt een link per mail.',
     browse: 'Of bekijk eerst lijsten van anderen',
   },
   {
@@ -31,7 +31,7 @@ const m = messages(
     heading: 'From bookshelf to shareable list',
     intro: 'One photo of your bookcase and you have a list of your books. Share it with whoever you like.',
     start: 'Start with your email address',
-    noPassword: 'No password: we email you a link.',
+    noPassword: 'No password needed: we email you a link.',
     browse: 'Or browse other people’s lists first',
   },
 )

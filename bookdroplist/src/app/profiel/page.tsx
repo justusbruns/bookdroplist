@@ -5,7 +5,8 @@ import { getSession } from '@/lib/session'
 import { db, ensureHandle } from '@/lib/api'
 import { getMyLists } from '@/lib/lists'
 import { bookCount } from '@/lib/text'
-import Avatar from '@/components/profile/Avatar'
+import AvatarUpload from '@/components/profile/AvatarUpload'
+import PasswordForm from '@/components/profile/PasswordForm'
 import NameForm from '@/components/profile/NameForm'
 import PublicPage from '@/components/profile/PublicPage'
 import { suggestHandle } from '@/lib/handle'
@@ -51,9 +52,9 @@ export default async function ProfilePage() {
   const [{ data: me }, lists, handle, { data: tokenRows }] = await Promise.all([
     client
       .from('users')
-      .select('display_name, handle')
+      .select('display_name, handle, avatar_url')
       .eq('id', session.userId)
-      .maybeSingle<{ display_name: string | null; handle: string | null }>(),
+      .maybeSingle<{ display_name: string | null; handle: string | null; avatar_url: string | null }>(),
     getMyLists(client, session.userId),
     // Makes sure there is a handle, so the public page below already exists
     ensureHandle(client, session.userId, session.email),
@@ -70,9 +71,9 @@ export default async function ProfilePage() {
 
   return (
     <main className="page-main mx-auto max-w-xl">
-      <div className="flex items-center gap-4">
-        <Avatar name={name} email={session.email} className="size-16 text-2xl" />
-        <div className="min-w-0">
+      <div className="flex items-start gap-4">
+        <AvatarUpload name={name} email={session.email} initial={me?.avatar_url ?? null} />
+        <div className="min-w-0 pt-2">
           <h1 className="page-title truncate">{name ?? t.title}</h1>
           <p className="truncate text-sm text-muted-foreground">{session.email}</p>
         </div>
@@ -80,6 +81,10 @@ export default async function ProfilePage() {
 
       <section className="card mt-8 p-5">
         <NameForm initial={name} />
+      </section>
+
+      <section className="card mt-4 p-5">
+        <PasswordForm email={session.email} />
       </section>
 
       <section className="card mt-4 p-5">
