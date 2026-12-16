@@ -40,7 +40,7 @@ export default function ListBooks({ slug, entries, canAdd, canManage, signedIn }
         {entries.map((e) => (
           <li key={e.id}>
             <button type="button" onClick={() => setOpen(e)} className="group block w-full text-left">
-              <BookCover title={e.title} author={e.author} coverUrl={e.coverUrl} />
+              <BookCover title={e.title} author={e.author} coverUrl={e.coverUrl} shelf />
               <p className="mt-3 line-clamp-2 text-sm font-medium leading-snug group-hover:text-primary">{e.title}</p>
               {e.author && <p className="line-clamp-1 text-xs text-muted-foreground">{e.author}</p>}
               {e.note && <p className="mt-1 line-clamp-2 text-xs italic text-primary">“{e.note}”</p>}

@@ -22,6 +22,7 @@ export default function BookCover({
   coverUrl,
   className,
   flat = false,
+  shelf = false,
 }: {
   title: string
   author?: string | null
@@ -29,6 +30,12 @@ export default function BookCover({
   className?: string
   /** Without the 3D turn, e.g. for small thumbnails */
   flat?: boolean
+  /**
+   * In a grid: the slot is as tall as the tallest cover shown (3:5), every
+   * book standing on its bottom, so a tall cover never reaches into the
+   * title of the row above
+   */
+  shelf?: boolean
 }) {
   const t = useT(m)
   const [failed, setFailed] = useState(false)
@@ -49,7 +56,13 @@ export default function BookCover({
   }, [coverUrl])
 
   return (
-    <div className={cn('book-perspective', showImage && 'flex aspect-[2/3] min-h-0 items-end', className)}>
+    <div
+      className={cn(
+        'book-perspective',
+        shelf ? 'flex aspect-[3/5] items-end' : showImage && 'flex aspect-[2/3] min-h-0 items-end',
+        className,
+      )}
+    >
       <div className={cn('w-full shrink-0', flat ? 'overflow-hidden rounded-[2px_4px_4px_2px] shadow-md' : 'realistic-book-cover')}>
         {showImage ? (
           // eslint-disable-next-line @next/next/no-img-element
