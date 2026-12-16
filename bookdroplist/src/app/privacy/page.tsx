@@ -18,7 +18,7 @@ const nl: { title: string; updated: string; sections: LegalSection[] } = {
       h: 'Wat we verzamelen',
       body: [
         [
-          'Account: je e-mailadres, waarmee je inlogt via een link (we hebben geen wachtwoord van je), en als je die invult je naam en het adres van je eigen pagina.',
+          'Account: je e-mailadres, waarmee je inlogt via een link, en als je die invult je naam, je profielfoto en het adres van je eigen pagina. Stel je een wachtwoord in, dan bewaart Supabase daarvan alleen een versleutelde afdruk, nooit het wachtwoord zelf. Je profielfoto is openbaar te zien op je pagina.',
           'Je lijsten: de boeken erop, de naam, beschrijving en het soort lijst, wie er meedoet en, als je die kiest, een plek. Voor een privélijst bewaren we die plek afgerond op zo’n 500 meter, met de naam van de buurt; voor een openbare plek zoals een minibieb het precieze punt en het adres.',
           'Foto’s: een foto van je boeken wordt verkleind en naar een AI-dienst gestuurd om de boeken te lezen. We houden de foto alleen vast zolang dat lezen duurt en slaan hem niet op.',
           'Covers: een foto die je zelf als cover van een boek kiest, bewaren we en is openbaar te zien, net als het boek.',
@@ -32,7 +32,7 @@ const nl: { title: string; updated: string; sections: LegalSection[] } = {
       body: [
         'We delen gegevens alleen met de verwerkers die nodig zijn om Rangeur te laten werken:',
         [
-          'Supabase: database, inloggen en zelfgekozen covers.',
+          'Supabase: database, inloggen, profielfoto’s en zelfgekozen covers.',
           'Resend: verstuurt de inloglink naar je e-mailadres.',
           'Vercel: hosting van de website.',
           'Google (Gemini): leest de foto’s en teksten die je aanlevert, alleen om er boeken in te herkennen.',
@@ -88,7 +88,7 @@ const en: typeof nl = {
       h: 'What we collect',
       body: [
         [
-          'Account: your email address, which you log in with via a link (we hold no password of yours), and, if you fill them in, your name and the address of your own page.',
+          'Account: your email address, which you log in with via a link, and, if you fill them in, your name, your profile photo and the address of your own page. If you set a password, Supabase stores only a hashed form of it, never the password itself. Your profile photo is public on your page.',
           'Your lists: the books on them, the name, description and kind of list, who takes part and, if you choose one, a place. For a private list we store that place rounded to about 500 metres, with the name of the neighbourhood; for a public spot such as a little free library, the exact point and its address.',
           'Photos: a photo of your books is scaled down and sent to an AI service to read the books. We hold the photo only while it is being read and do not store it.',
           'Covers: a photo you choose yourself as a book’s cover is stored and is public, like the book.',
@@ -102,7 +102,7 @@ const en: typeof nl = {
       body: [
         'We share data only with the processors needed to run Rangeur:',
         [
-          'Supabase: database, login and covers you choose yourself.',
+          'Supabase: database, login, profile photos and covers you choose yourself.',
           'Resend: sends the login link to your email address.',
           'Vercel: website hosting.',
           'Google (Gemini): reads the photos and texts you provide, only to recognise books in them.',

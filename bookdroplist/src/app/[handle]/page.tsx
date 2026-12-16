@@ -34,6 +34,7 @@ interface PublicProfile {
   id: string
   handle: string
   display_name: string | null
+  avatar_url: string | null
 }
 
 // One lookup per request, shared by the page and its metadata
@@ -65,7 +66,7 @@ export default async function PublicProfilePage({ params }: Props) {
   return (
     <main className="page-main">
       <div className="mb-8 flex items-center gap-4">
-        <Avatar name={profile.display_name} email={profile.handle} className="size-16 text-2xl" />
+        <Avatar name={profile.display_name} email={profile.handle} src={profile.avatar_url} className="size-16 text-2xl" />
         <div className="min-w-0 flex-1">
           <h1 className="page-title truncate">{name}</h1>
           <p className="text-sm text-muted-foreground">@{profile.handle}</p>
