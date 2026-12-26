@@ -13,15 +13,16 @@ import type { RecognizedBook } from './types'
 // the context. Books arrive one by one as the model writes them, and a book
 // seen twice (in the whole photo and a tile, or in two photos) counts once.
 
-const PROMPT = `The image shows books: spines on a shelf, a stack, or covers.
-Go through it systematically: shelf by shelf, left to right (top to bottom for a stack), and list every physical book whose title you can read, even partly. Read vertical and upside-down text too.
+const PROMPT = `The image shows books, in one of two ways:
+- physical books: spines on a shelf, a stack, or covers. Go through it systematically: shelf by shelf, left to right (top to bottom for a stack), and list every book whose title you can read, even partly. Read vertical and upside-down text too.
+- text that names books: a screenshot or photo of a list, an article, a post or message, a web page, a page of a book or magazine, a handwritten note. Go through it top to bottom and list every book the text names (novels, non-fiction, poetry, comics; not films, series, songs or magazines), also when it names the same book again further on: list it once.
 
 For each book:
-- spine: all the text you can read on that one book, as printed, in reading order
+- spine: for a physical book, all the text you can read on that one book, as printed, in reading order; for a book named in text, the words of the text that name it
 - title: the book's title as printed. Keep volume numbers ("Band 2", "II", "Erzählungen 1"); count the strokes of a Roman numeral carefully (I, II, III). Leave out the author's name, the series name and series numbers.
   When the spine is cut off by the edge of the image or hidden, and the visible part clearly identifies a real book you know (with its neighbours, author or series as context), give the full title; otherwise give the visible part only.
-- author: the author(s) as printed; for an edited book the editor without "(Hrsg.)", "(ed.)" or "red."; "" when no name is on the book
-- cut_off: true when the book runs off the edge of the image, so part of its text is outside the photo
+- author: the author(s) as printed; for an edited book the editor without "(Hrsg.)", "(ed.)" or "red."; "" when no name is on the book. For a book named in text: the author the text gives; when it gives none and the title clearly identifies one well-known book, that book's author (with a lower confidence), else ""
+- cut_off: true when the book (or the line of text naming it) runs off the edge of the image, so part of its text is outside the image
 - confidence: 0.9-1.0 when title and author are clearly readable; 0.5-0.8 when partly hidden or blurry, or completed from your knowledge; below 0.5 when you are unsure
 
 Rules:
@@ -29,11 +30,12 @@ Rules:
 - Write text in its own language, as printed; do not translate.
 - Your knowledge of real books may complete a word that is partly hidden, but never invent a book whose text you cannot see, and never guess from colours or shapes.
 - One entry per physical book; two copies are two entries. Never combine text from neighbouring books.
+- In text, a title is often in italics, quotes or bold, or follows "by" / "van" / "von" with the author; keep the title only, without the quote marks.
 - Skip books with no readable text.
 
 Answer with a JSON array of these objects, in the order of the books.`
 
-const TILE_NOTE = `\nThis image is a crop of a larger photo. Books cut off at an edge: include them only when their title is readable here.`
+const TILE_NOTE = `\nThis image is a crop of a larger image. Books, or lines of text, cut off at an edge: include them only when their title is readable here.`
 
 const SCHEMA = {
   type: 'array',

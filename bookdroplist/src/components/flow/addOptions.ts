@@ -33,6 +33,6 @@ export const ADD_WAYS: { way: AddWay; icon: LucideIcon; label: Both; hint: Both 
     way: 'photo',
     icon: ImagePlus,
     label: { nl: 'Bestaande foto', en: 'Existing photo' },
-    hint: { nl: 'Uit je fotoalbum', en: 'From your photo library' },
+    hint: { nl: 'Uit je fotoalbum, ook een screenshot van een tekst met boeken', en: 'From your photo library, also a screenshot of a text with books' },
   },
 ]
