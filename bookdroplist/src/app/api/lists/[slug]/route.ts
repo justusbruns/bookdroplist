@@ -45,6 +45,7 @@ export const GET = handle(async (_request: NextRequest, { params }: Ctx) => {
       coverUrl: e.coverUrl,
       openLibraryWorkId: e.workId,
       note: e.note,
+      link: e.link,
       addedAt: e.addedAt,
       addedBy: e.addedBy,
       mine: e.mine,

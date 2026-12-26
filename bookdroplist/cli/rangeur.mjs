@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, statSync } 
 import { homedir } from 'node:os'
 import { basename, extname, join } from 'node:path'
 
-const VERSION = '1.2.1'
+const VERSION = '1.3.0'
 // The site this copy was downloaded from: filled in when /rangeur.mjs is served
 const SERVED_FROM = '__RANGEUR_SITE__'
 const DEFAULT_SITE = SERVED_FROM.startsWith('http') ? SERVED_FROM : 'http://localhost:3000'
@@ -331,7 +331,7 @@ const toBook = (w) => ({
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 const listLine = (l) =>
   `${l.slug}  ${l.title}  (${plural(l.bookCount, 'book', 'books')}${l.isPublic ? ', public' : ''}${l.tipsWelcome ? ', tips welcome' : ''}${l.shared ? ', shared with you' : ''}${l.owner ? `, by ${l.owner.name}` : ''})`
-const bookLine = (b, i) => `${String(i + 1).padStart(3)}. ${b.title}${b.author ? ` — ${b.author}` : ''}${b.year ? ` (${b.year})` : ''}${b.note ? `  [${b.note}]` : ''}`
+const bookLine = (b, i) => `${String(i + 1).padStart(3)}. ${b.title}${b.author ? ` — ${b.author}` : ''}${b.year ? ` (${b.year})` : ''}${b.note ? `  [${b.note}]` : ''}${b.link ? `  <${b.link.url}>` : ''}`
 
 function showList(l) {
   const lines = [
@@ -674,6 +674,19 @@ command('note', 'note <list> <book> [text]', 'Set the note on a book on a list (
   const text = flags.text !== undefined ? str(flags.text) : pos.slice(2).join(' ')
   const r = await api('PATCH', `/api/entries/${entry.entryId}`, { auth: true, body: { note: text } })
   return out({ ok: true, entryId: entry.entryId, title: entry.title, note: r.note }, r.note ? `Note on "${entry.title}": ${r.note}` : `Note on "${entry.title}" cleared`)
+})
+
+command('link', 'link <list> <book> [url] [--title "…"]', 'Set a link about a book on a list: a bookshop, a review, anything about it. Without a url it is cleared. The page title is looked up unless --title is given.', async ({ pos, flags }) => {
+  const slug = await resolveList(pos[0])
+  const entry = resolveEntry(await getList(slug), pos[1])
+  const url = flags.url !== undefined ? str(flags.url) : (pos[2] ?? '')
+  const body = { link: url }
+  if (flags.title !== undefined) body.linkTitle = str(flags.title)
+  const r = await api('PATCH', `/api/entries/${entry.entryId}`, { auth: true, body })
+  return out(
+    { ok: true, entryId: entry.entryId, title: entry.title, link: r.link },
+    r.link ? `Link on "${entry.title}": ${r.link.url}${r.link.title ? ` (${r.link.title})` : ''}` : `Link on "${entry.title}" cleared`,
+  )
 })
 
 /** Copy books to another list (or a new one); with move, they go off the first list */

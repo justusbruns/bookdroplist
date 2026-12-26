@@ -45,9 +45,22 @@ async function signIn(token: string): Promise<{ access: string; expiresAt: numbe
   return { access: data.access_token, expiresAt: data.expires_at ?? Date.now() / 1000 + 3000, userId: data.user_id }
 }
 
+// A session being made per API token. One request asks more than once (the
+// session check and the database client): those wait for the same sign-in,
+// since a second magic link would end the first before it is used
+const pending = new Map<string, Promise<string | null>>()
+
 /** The Supabase access token to use for an API token, or null when the token is unknown or revoked */
 export async function accessTokenFor(token: string): Promise<string | null> {
   if (!API_TOKEN.test(token)) return null
+  const running = pending.get(token)
+  if (running) return running
+  const work = lookUp(token).finally(() => pending.delete(token))
+  pending.set(token, work)
+  return work
+}
+
+async function lookUp(token: string): Promise<string | null> {
   const client = anonClient()
   // Every request asks the database: a revoked token stops working at once
   const { data, error } = await client.rpc('use_api_token', { p_token: token })

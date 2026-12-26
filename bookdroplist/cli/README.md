@@ -53,7 +53,7 @@ De sessie staat in `~/.config/rangeur/session.json` (rechten 0600). Een andere p
 | Lijst wijzigen | `update <lijst> [--title] [--description] [--public\|--private] [--tips\|--no-tips]` |
 | Lijst weggooien | `delete <lijst> --yes` |
 | Waar liggen de boeken | `location <lijst> --postcode 1091AB [--kind home\|public]`, `--lat/--lng`, `--clear` |
-| Boeken | `add <lijst> <boek>…`, `remove <lijst> <boek>`, `note <lijst> <boek> [tekst]` |
+| Boeken | `add <lijst> <boek>…`, `remove <lijst> <boek>`, `note <lijst> <boek> [tekst]`, `link <lijst> <boek> [url]` |
 | Naar andere lijst | `copy <lijst> <boek>…\|all --to <lijst>` of `--new [--name <naam>]`, `move …` (zelfde vorm) |
 | Volgorde | `order <lijst> --by title\|author\|newest\|oldest`, of `order <lijst> <boek>…` (die eerst) |
 | Samen bijhouden | `invite <lijst> [--new\|--off]`, `join <uitnodigingslink>`, `leave <lijst>`, `kick <lijst> <naam>` |
@@ -103,7 +103,7 @@ Foutmeldingen van de site volgen de taal: `--lang en` of `RANGEUR_LANG=en`. Stan
 - `isOwner` en `canManage`;
 - `location` en `team`;
 - `inviteUrl` (alleen voor de eigenaar);
-- `books[]`. Elk boek heeft `entryId`, `bookId`, `title`, `author`, `year`, `coverUrl`, `note`, `addedBy` en `mine`.
+- `books[]`. Elk boek heeft `entryId`, `bookId`, `title`, `author`, `year`, `coverUrl`, `note`, `link` (`url` en `title`, of `null`), `addedBy` en `mine`.
 
 Voorbeelden:
 
@@ -121,7 +121,7 @@ rangeur delete "Te lezen" --yes
 ## Tips voor agents
 
 - Doe `rangeur lists --json` eerst. Gebruik daarna de `slug` van een lijst in plaats van de naam: dat is eenduidig.
-- Gebruik bij `remove`, `note`, `copy` en `move` het nummer of de `entryId` uit `show`. Een stuk van de titel kan op meer boeken passen.
+- Gebruik bij `remove`, `note`, `link`, `copy` en `move` het nummer of de `entryId` uit `show`. Een stuk van de titel kan op meer boeken passen.
 - `delete` doet niets zonder `--yes`. Vraag de mens eerst of het echt weg mag: een weggegooide lijst komt niet terug.
 - Bij exitcode 2 helpt opnieuw proberen niet. Vraag de mens om in te loggen.
 - `--site http://localhost:3000` (of `RANGEUR_SITE`) werkt tegen een lokale ontwikkelserver.

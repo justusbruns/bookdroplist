@@ -40,6 +40,8 @@ export interface EntryView {
   source: { url: string; title: string | null } | null
   /** A short note by whoever keeps the list */
   note: string | null
+  /** A link about this book (a bookshop, a review), set by whoever keeps the list */
+  link: { url: string; title: string | null } | null
   /** Open Library work, when the book was found there */
   workId: string | null
 }
@@ -135,6 +137,8 @@ interface EntryRow {
   source_url: string | null
   source_title: string | null
   note: string | null
+  link_url: string | null
+  link_title: string | null
   book: {
     id: string
     title: string
@@ -178,7 +182,7 @@ function mapList(row: ListRow, userId: string | null): Omit<ListView, 'entries' 
 }
 
 const ENTRY_COLUMNS =
-  'id, position, created_at, added_by, source_url, source_title, note, book:books(id, title, author, openlibrary_work_id, cover_url, publication_year, description, publisher)'
+  'id, position, created_at, added_by, source_url, source_title, note, link_url, link_title, book:books(id, title, author, openlibrary_work_id, cover_url, publication_year, description, publisher)'
 
 type Person = { name: string; handle: string | null }
 
@@ -202,6 +206,7 @@ function mapEntries(rows: EntryRow[], people: Map<string, Person>, userId: strin
         mine: !!userId && e.added_by === userId,
         source: e.source_url ? { url: e.source_url, title: e.source_title } : null,
         note: e.note,
+        link: e.link_url ? { url: e.link_url, title: e.link_title } : null,
         workId: book.openlibrary_work_id,
       }]
     })
