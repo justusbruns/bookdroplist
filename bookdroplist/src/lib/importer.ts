@@ -4,7 +4,7 @@ import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
 import { streamArray } from './gemini'
 import { isbn10to13, isIsbn13 } from './isbn'
-import type { Read } from './recognize'
+import { readPhotos, type Read } from './recognize'
 
 // Books from a link or pasted text: an article with a list of books, a
 // Goodreads shelf, an Open Library list, a bookshop page. What comes out is
@@ -390,6 +390,75 @@ export function dedupeReads(reads: Read[]): Read[] {
   return [...best.values()]
 }
 
+// --- A post on X (Twitter) ------------------------------------------------------
+
+const TWEET_HOSTS = /^(?:www\.|mobile\.)?(?:x|twitter|fxtwitter|vxtwitter|fixupx)\.com$/
+const MAX_TWEET_PHOTOS = 8
+const MAX_PHOTO_BYTES = 8 * 1024 * 1024
+
+interface FxTweet {
+  text?: string
+  author?: { name?: string; screen_name?: string }
+  media?: { photos?: { url?: string }[] }
+  quote?: FxTweet
+}
+
+/** A photo of a post, from X's own image server only */
+async function tweetPhoto(address: string): Promise<File | null> {
+  try {
+    const url = new URL(address)
+    if (url.protocol !== 'https:' || url.hostname !== 'pbs.twimg.com') return null
+    const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(10_000) })
+    const type = res.headers.get('content-type') ?? ''
+    if (!res.ok || !type.startsWith('image/')) return null
+    const bytes = await res.arrayBuffer()
+    return bytes.byteLength > 1000 && bytes.byteLength < MAX_PHOTO_BYTES ? new File([bytes], 'photo', { type }) : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * A post on X: the page itself needs JavaScript and a login, so its text and
+ * photos come from FxTwitter's public API (the service behind fxtwitter.com
+ * links). The text is read like an article, the photos like photos of books
+ * (often covers, or a screenshot of a list); a quoted post counts too.
+ */
+async function tweet(url: URL): Promise<Source | null> {
+  if (!TWEET_HOSTS.test(url.hostname)) return null
+  const id = /\/status(?:es)?\/(\d{5,25})/.exec(url.pathname)?.[1]
+  if (!id) return null
+  const res = await fetch(`https://api.fxtwitter.com/status/${id}`, {
+    headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => null)
+  const post = res?.ok ? ((await res.json().catch(() => null)) as { tweet?: FxTweet } | null)?.tweet : null
+  if (!post) {
+    throw new ImportError({ nl: 'Deze post kon ik niet ophalen. Is hij openbaar? Maak anders een screenshot en kies "Bestaande foto".', en: 'I couldn\'t fetch this post. Is it public? Otherwise take a screenshot and choose "Existing photo".' })
+  }
+  const posts = [post, ...(post.quote ? [post.quote] : [])]
+  const text = posts
+    .map((p) => p.text?.trim())
+    .filter(Boolean)
+    .join('\n\n')
+    .slice(0, MAX_TEXT)
+  const photoUrls = posts.flatMap((p) => p.media?.photos ?? []).map((p) => p.url).filter((u): u is string => !!u)
+  const photos = (await Promise.all(photoUrls.slice(0, MAX_TWEET_PHOTOS).map(tweetPhoto))).filter((f): f is File => !!f)
+
+  const [fromPostText, fromPhotos] = await Promise.all([
+    text.length >= 20 ? readText(text) : Promise.resolve([]),
+    photos.length ? readPhotos(photos, () => {}).catch((error) => (console.error('Reading the photos of a post failed', error), [])) : Promise.resolve([]),
+  ])
+  const name = post.author?.name || (post.author?.screen_name ? `@${post.author.screen_name}` : null)
+  const firstLine = post.text?.split('\n')[0]?.trim().replace(/https?:\/\/\S+/g, '').trim()
+  return {
+    title: (firstLine || (name ? `${name} op X` : null))?.slice(0, 120) ?? null,
+    url: post.author?.screen_name ? `https://x.com/${post.author.screen_name}/status/${id}` : url.href,
+    reads: [...fromPostText, ...fromPhotos],
+    isbns: findIsbns(text),
+  }
+}
+
 // --- In: a link or text; out: what to match ---------------------------------------
 
 /** A single web address, with or without https:// */
@@ -443,7 +512,7 @@ export function fromTitles(text: string): Source {
 }
 
 export async function fromUrl(url: URL): Promise<Source> {
-  const special = (await goodreadsShelf(url)) ?? (await openLibraryList(url))
+  const special = (await tweet(url)) ?? (await goodreadsShelf(url)) ?? (await openLibraryList(url))
   if (special) return { ...special, url: url.href, reads: dedupeReads(special.reads) }
 
   const page = await fetchPage(url)
