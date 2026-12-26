@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { Link2 } from 'lucide-react'
+import { hostOf } from '@/lib/text'
 import BookCover from '../BookCover'
 import BookSheet from './BookSheet'
 import QuickAdd from './QuickAdd'
@@ -18,6 +20,7 @@ export interface BookItem {
   source: { url: string; title: string | null } | null
   mine: boolean
   note: string | null
+  link: { url: string; title: string | null } | null
 }
 
 /**
@@ -44,6 +47,12 @@ export default function ListBooks({ slug, entries, canAdd, canManage, signedIn }
               <p className="mt-3 line-clamp-2 text-sm font-medium leading-snug group-hover:text-primary">{e.title}</p>
               {e.author && <p className="line-clamp-1 text-xs text-muted-foreground">{e.author}</p>}
               {e.note && <p className="mt-1 line-clamp-2 text-xs italic text-primary">“{e.note}”</p>}
+              {e.link && (
+                <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                  <Link2 className="size-3 shrink-0" />
+                  <span className="truncate">{hostOf(e.link.url)}</span>
+                </p>
+              )}
             </button>
           </li>
         ))}

@@ -11,6 +11,7 @@ import Sheet from '../ui/Sheet'
 import SaveToList, { type MyList } from './SaveToList'
 import { NoteAction, NoteBox } from './EntryNote'
 import { CoverUpload } from './CoverUpload'
+import { LinkAction, LinkBox } from './EntryLink'
 import { ActionList, ActionRow } from '../ui/ActionList'
 import type { BookItem } from './ListBooks'
 import { api, errorText } from '@/lib/client'
@@ -78,6 +79,7 @@ export default function BookSheet({ entry, canRemove, canManage, slug, signedIn,
   const [more, setMore] = useState(false)
   const [note, setNote] = useState(entry.note)
   const [coverUrl, setCoverUrl] = useState(entry.coverUrl)
+  const [link, setLink] = useState(entry.link)
   const t = m[locale]
   // The names come from the server in Dutch: "jou" for yourself, "iemand" for no name
   const addedByName = entry.mine ? t.you : entry.addedBy?.name
@@ -186,9 +188,11 @@ export default function BookSheet({ entry, canRemove, canManage, slug, signedIn,
       </div>
 
       <NoteBox note={note} />
+      <LinkBox link={link} />
 
       <ActionList className="mt-4">
         {canManage && <NoteAction entryId={entry.id} note={note} onSaved={setNote} />}
+        {canManage && <LinkAction entryId={entry.id} link={link} onSaved={setLink} />}
         {canManage && (!coverUrl || isOwnCover(coverUrl)) && (
           <CoverUpload bookId={entry.bookId} hasCover={!!coverUrl} onUploaded={setCoverUrl} onError={setError} />
         )}

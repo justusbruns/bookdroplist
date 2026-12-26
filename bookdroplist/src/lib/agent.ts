@@ -58,6 +58,7 @@ Zonder token kan het ook met een magic link:
 | Boeken toevoegen | \`rangeur add <lijst> "Titel door Auteur" 9780141036144\` |
 | Boek weghalen | \`rangeur remove <lijst> <nummer>\` |
 | Notitie bij een boek | \`rangeur note <lijst> <nummer> "tekst"\` |
+| Link bij een boek | \`rangeur link <lijst> <nummer> https://… [--title "…"]\` (boekhandel, recensie, interview; zonder link weghalen) |
 | Ook op een andere lijst | \`rangeur copy <lijst> <nummer>…\\|all --to <lijst>\` of \`--new --name "Naam"\` |
 | Verplaatsen | \`rangeur move <lijst> <nummer>… --to <lijst>\` |
 | Sorteren | \`rangeur order <lijst> --by title\\|author\\|newest\\|oldest\` |
@@ -129,6 +130,7 @@ Without a token you can also use a magic link:
 | Add books | \`rangeur add <list> "Title by Author" 9780141036144\` |
 | Remove a book | \`rangeur remove <list> <number>\` |
 | Note on a book | \`rangeur note <list> <number> "text"\` |
+| Link on a book | \`rangeur link <list> <number> https://… [--title "…"]\` (bookshop, review, interview; without a link to remove it) |
 | Also on another list | \`rangeur copy <list> <number>…\\|all --to <list>\` or \`--new --name "Name"\` |
 | Move | \`rangeur move <list> <number>… --to <list>\` |
 | Sort | \`rangeur order <list> --by title\\|author\\|newest\\|oldest\` |

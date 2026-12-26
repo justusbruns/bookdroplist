@@ -390,6 +390,18 @@ export function dedupeReads(reads: Read[]): Read[] {
   return [...best.values()]
 }
 
+/**
+ * The title of a page someone links a book to (a shop, a review), to show
+ * instead of the bare address; null when the page can't be read in time
+ */
+export async function linkTitle(url: URL): Promise<string | null> {
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000))
+  const read = fetchPage(url)
+    .then((page) => (/html|xml/i.test(page.type) ? pageTitle(page.body) : null))
+    .catch(() => null)
+  return Promise.race([read, timeout])
+}
+
 // --- A post on X (Twitter) ------------------------------------------------------
 
 const TWEET_HOSTS = /^(?:www\.|mobile\.)?(?:x|twitter|fxtwitter|vxtwitter|fixupx)\.com$/
